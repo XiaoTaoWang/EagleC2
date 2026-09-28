@@ -1,10 +1,12 @@
-import joblib, glob, os, cooler, eaglec
+import joblib, glob, os, cooler, eaglec, logging, time
 import numpy as np
 import tensorflow as tf
 from collections import defaultdict
 from sklearn.cluster import dbscan
 from eaglec.utilities import distance_normaize_core, image_normalize, \
     get_queue, dict2list, list2dict
+
+logger = logging.getLogger(__name__)
 
 def load_fcn_model():
 
@@ -88,15 +90,21 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
     queue = get_queue(cache_folder, maxn=100000, pattern='collect*.pkl')
     original_predictions = {}
     SV_labels = ['++', '+-', '-+', '--', '++/--', '+-/-+']
-    for data in queue:
+    inference_started = time.perf_counter()
+    input_count = 0
+    passed_count = 0
+    for batch_index, data in enumerate(queue, start=1):
+        batch_started = time.perf_counter()
         images = np.r_[[d[0] for d in data]]
         info = [d[1] for d in data]
         prob_mean = predict_with_ensemble_models(images, models, batch_size)
+        batch_passed = 0
         for i in range(prob_mean.shape[0]):
             res, c1, p1, c2, p2, fcn_score = info[i]
             prob = prob_mean[i]
             maxi = prob.argmax()
             if prob[maxi] > prob_cutoff:
+                batch_passed += 1
                 sv = SV_labels[maxi]
                 if not res in original_predictions:
                     original_predictions[res] = {}
@@ -108,14 +116,63 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
                     original_predictions[res][sv][(c1, c2)] = {}
                     
                 original_predictions[res][sv][(c1, c2)][(p1, p2)] = [prob, '{0:.4g},'.format(fcn_score)]
-    
+
+        input_count += len(data)
+        passed_count += batch_passed
+        logger.info(
+            'Stage-2 batch %d: input=%d, passed=%d, total_input=%d, '
+            'total_passed=%d, elapsed=%.3fs',
+            batch_index, len(data), batch_passed, input_count,
+            passed_count, time.perf_counter()-batch_started
+        )
+
+    pre_dedup_count = sum(
+        len(coordinates)
+        for by_sv in original_predictions.values()
+        for by_pair in by_sv.values()
+        for coordinates in by_pair.values()
+    )
+    logger.info(
+        'Stage-2 inference completed: input=%d, passed=%d, unique=%d, '
+        'elapsed=%.3fs',
+        input_count, passed_count, pre_dedup_count,
+        time.perf_counter()-inference_started
+    )
+
+    dedup_started = time.perf_counter()
     original_predictions = remove_redundant_predictions(original_predictions)
+    post_dedup_count = sum(
+        len(coordinates)
+        for by_sv in original_predictions.values()
+        for by_pair in by_sv.values()
+        for coordinates in by_pair.values()
+    )
+    logger.info(
+        'Cross-resolution dedup completed: before=%d, after=%d, '
+        'removed=%d, elapsed=%.3fs',
+        pre_dedup_count, post_dedup_count,
+        pre_dedup_count-post_dedup_count,
+        time.perf_counter()-dedup_started
+    )
+
+    annotation_started = time.perf_counter()
     gap_annotated = {}
     for res in original_predictions:
+        resolution_started = time.perf_counter()
         sv_list = dict2list(original_predictions[res], res)
         clustered = cluster_SVs(sv_list, r=2*res)
         gap_annotated[res] = list2dict(check_gaps_and_bounds(clustered, ref_gaps), res)
-    
+        logger.info(
+            'Cluster/gap resolution %d: input=%d, output=%d, elapsed=%.3fs',
+            res, len(sv_list), len(clustered),
+            time.perf_counter()-resolution_started
+        )
+
+    logger.info(
+        'Clustering and gap annotation completed: elapsed=%.3fs',
+        time.perf_counter()-annotation_started
+    )
+
     return gap_annotated
 
 def cross_resolution_mapping(by_res):
@@ -147,44 +204,75 @@ def cross_resolution_mapping(by_res):
     
     return mappable
 
+def _inverse_target_bin_range(query_bin, target_resolution, query_resolution):
+
+    lower = query_bin * query_resolution // target_resolution
+    upper = ((query_bin + 1) * query_resolution - 1) // target_resolution
+
+    return lower, upper
+
+def cross_resolution_support(by_res):
+    """Find supported coarse calls by visiting only observed fine calls.
+
+    This is the sparse equivalent of the forward-key membership produced by
+    cross_resolution_mapping().  Each fine coordinate maps to at most two
+    coarse bins per axis, including non-integer resolution ratios.
+    """
+
+    supported = {}
+    resolutions = sorted(by_res, reverse=True)
+    for i in range(len(resolutions)-1):
+        tr = resolutions[i]
+        for j in range(i+1, len(resolutions)):
+            qr = resolutions[j]
+            for sv, target_by_pair in by_res[tr].items():
+                if sv not in by_res[qr]:
+                    continue
+                query_by_pair = by_res[qr][sv]
+                for k, target_coordinates in target_by_pair.items():
+                    if k not in query_by_pair:
+                        continue
+                    pair_supported = set()
+                    for query_x, query_y in query_by_pair[k]:
+                        x_lower, x_upper = _inverse_target_bin_range(
+                            query_x, tr, qr
+                        )
+                        y_lower, y_upper = _inverse_target_bin_range(
+                            query_y, tr, qr
+                        )
+                        for target_x in range(x_lower, x_upper+1):
+                            for target_y in range(y_lower, y_upper+1):
+                                coordinate = (target_x, target_y)
+                                if coordinate in target_coordinates:
+                                    pair_supported.add(coordinate)
+                    if pair_supported:
+                        supported.setdefault(tr, {}).setdefault(
+                            sv, {}
+                        ).setdefault(k, set()).update(pair_supported)
+
+    return supported
+
 def remove_redundant_predictions(by_res):
 
     if not by_res:
-      return {}
+        return {}
     # remove redundant predictions at coarser resolutions
-    mapping_table = cross_resolution_mapping(by_res)
+    supported = cross_resolution_support(by_res)
     resolutions = sorted(by_res, reverse=True)
     new = {}
     for i in range(len(resolutions)-1):
         tr = resolutions[i]
-        for sv in by_res[tr]:
-            for k in by_res[tr][sv]:
-                for tx, ty in by_res[tr][sv][k]:
-                    support = []
-                    for j in range(i+1, len(resolutions)):
-                        qr = resolutions[j]
-                        if not sv in by_res[qr]:
-                            support.append(False)
-                        else:
-                            if not k in by_res[qr][sv]:
-                                support.append(False)
-                            else:
-                                if (tx, ty) in mapping_table[(tr, qr)][sv][k]:
-                                    support.append(True)
-                                else:
-                                    support.append(False)
-                    
-                    if sum(support) == 0:
-                        if not tr in new:
-                            new[tr] = {}
-                        
-                        if not sv in new[tr]:
-                            new[tr][sv] = {}
-                        
-                        if not k in new[tr][sv]:
-                            new[tr][sv][k] = {}
-                        
-                        new[tr][sv][k][(tx, ty)] = by_res[tr][sv][k][(tx, ty)]
+        supported_by_sv = supported.get(tr, {})
+        for sv, by_pair in by_res[tr].items():
+            supported_by_pair = supported_by_sv.get(sv, {})
+            for k, coordinates in by_pair.items():
+                supported_coordinates = supported_by_pair.get(k, set())
+                for coordinate, value in coordinates.items():
+                    if coordinate in supported_coordinates:
+                        continue
+                    new.setdefault(tr, {}).setdefault(
+                        sv, {}
+                    ).setdefault(k, {})[coordinate] = value
     
     new[resolutions[-1]] = by_res[resolutions[-1]]
     
