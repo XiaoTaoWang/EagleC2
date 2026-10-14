@@ -5,7 +5,7 @@
 
 ## Required modules
 
-import argparse, sys, logging, eaglec, os
+import argparse, sys, logging, eaglec, os, glob
 
 currentVersion = eaglec.__version__
 
@@ -70,6 +70,24 @@ def run():
 
     # Parse Arguments
     args, commands = getargs()
+
+    # Fail before expensive preprocessing if stage-2 models are missing.
+    if not os.path.isdir(args.model_path):
+        raise FileNotFoundError(
+            f'Stage-2 model directory does not exist or is not a directory: '
+            f'{os.path.abspath(args.model_path)}. '
+            'Please specify the correct directory with --model-path.'
+        )
+    if not any(
+        os.path.isfile(path)
+        for path in glob.glob(os.path.join(args.model_path, '*.keras'))
+    ):
+        raise FileNotFoundError(
+            f'No .keras model files found in: '
+            f'{os.path.abspath(args.model_path)}. '
+            'Please specify the correct directory with --model-path.'
+        )
+
     # Improve the performance if you don't want to run it
     if commands[0] not in ['-h', '-v', '--help', '--version']:
         ## Root Logger Configuration
