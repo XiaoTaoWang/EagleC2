@@ -388,3 +388,9 @@ information is reported:
 Note: If there are no Hi-C signals within a 15x15 window centered on an SV at a given resolution,
 the SV will not be reported at that resolution. For resolutions with sufficient signal, the program
 performs no filtering—so the output may include SVs with very low probability scores.
+
+
+Single cell score
+============================
+
+input, args, output
