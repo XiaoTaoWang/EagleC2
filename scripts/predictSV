@@ -251,10 +251,15 @@ def run():
         logger.info('SV calls written to {0}.SV_calls.txt'.format(args.output_prefix))
         with open('{0}.SV_calls.txt'.format(args.output_prefix), 'w') as out:
             out.write('\t'.join(['chrom1', 'pos1', 'chrom2', 'pos2', '++', '+-', '-+', '--', '++/--', '+-/-+',
-                                 'original resolution', 'fine-mapped resolution', 'info'])+'\n')
+                                 'original resolution', 'fine-mapped resolution', 'info',
+                                 'support_probabilities'])+'\n')
             for line in SVs:
-                c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s = line
-                out.write('{0}\t{1}\t{2}\t{3}\t{4:.4g}\t{5:.4g}\t{6:.4g}\t{7:.4g}\t{8:.4g}\t{9:.4g}\t{10}\t{11}\t{12},{13}\n'.format(c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s))
+                c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s, support = line
+                # Recorded positive evidence only; omitted resolutions were not
+                # recorded as supported, and must not be interpreted as negatives.
+                support_text = ','.join(
+                    f'{res}:{support[res]:.8g}' for res in sorted(support, reverse=True))
+                out.write('{0}\t{1}\t{2}\t{3}\t{4:.4g}\t{5:.4g}\t{6:.4g}\t{7:.4g}\t{8:.4g}\t{9:.4g}\t{10}\t{11}\t{12},{13}\t{14}\n'.format(c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s, support_text))
 
         logger.info('Done')
 

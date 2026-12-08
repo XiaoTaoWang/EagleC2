@@ -113,23 +113,25 @@ terminal window to view the basic usage of each command.
      matrices. See `cooler <https://github.com/open2c/cooler>`_ for details. If you only have
      .hic files (see `Juicer <https://github.com/aidenlab/juicer>`_), you can convert them
      to .mcool using `hic2cool <https://github.com/4dn-dcic/hic2cool>`_ or `HiClift <https://github.com/XiaoTaoWang/HiCLift>`_.
-  2. Path to the folder containing the pre-trained models.
+  2. Path to the folder containing the pre-trained stage-2 models.
   
   Output:
 
-  The predicted SVs will be written to a .txt file with 13 columns:
+  The predicted SVs will be written to a tab-separated .txt file with 14 columns.
 
   - Breakpoint coordinates (chrom1, pos1, chrom2, pos2)
   - Probability values for each SV type (++, +-, -+, --, ++/--, and +-/-+)
   - The resolution of the contact matrix from which the SV was originally predicted
-  - The finest resolution to which the SV can be refined
-  - The number of bad bins near the SV breakpoints
+  - The fine-mapped resolution of the reported breakpoints
+  - ``info``, containing gap counts, chromosome-boundary flags, and FCN and refinement scores
+  - ``support_probabilities``, containing recorded support scores as comma-separated
+    ``resolution:probability`` pairs
 
 - plot-SVbreaks
 
   Plots a local contact map centered on the provided SV breakpoint coordinates. For
   intra-chromosomal SVs, contact counts will be distance-normalized. All contact matrices will
-  be min-max scaled to the range [0, 1].
+  be min-max scaled to the range [0, 1]. The plotted coordinates are in Mb.
 
   The input breakpoint coordinates should follow the format: "chrom1,pos1,chrom2,pos2".
 
@@ -139,7 +141,7 @@ terminal window to view the basic usage of each command.
 
 - filterSV
 
-  Filters the predicted SVs based on probability values.
+  Filters the predicted SVs based on support probabilities across resolutions and other criteria.
 
 - evaluateSV
 
@@ -188,53 +190,48 @@ same directory as the pre-trained models.
 --------------------------------
 Execute the following command to perform SV prediction on this Hi-C dataset::
 
-    $ predictSV --mcool FY1199.used_for_SVpredict.mcool --resolutions 25000,50000,100000 \
-                --high-res 25000 --prob-cutoff-1 0.5 --prob-cutoff-2 0.5 -O FY1199_EagleC2 \
-                -g hg38 --balance-type ICE -p 8 --intra-extend-size 1,1,1 --inter-extend-size 1,1,1
+    $ predictSV --mcool FY1199.used_for_SVpredict.mcool --model-path EagleC2-models \
+                --scan-resolutions 50000,100000 --refine-resolutions 25000,50000,100000 \
+                --balance-type ICE -g hg38 -O FY1199_EagleC2
 
-For view a full description of each parameter, run::
+To view a full description of each parameter, run::
 
     $ predictSV -h
 
 What happens when you run the above command
 -------------------------------------------
 This command performs genome-wide SV prediction on ICE-normalized contact matrices
-at 50 kb and 100 kb resolutions (as specified by ``--resolutions``, excluding those
-listed in ``--high-res``). To accelerate computation, pixels with significantly
-elevated contact counts are identified and extended by 1 bin on both ends (controlled
-by ``--intra-extend-size`` and ``--inter-extend-size``; the values specified for these
-parameters correspond to each resolution listed in ``--resolutions``) to cover potential
-SV breakpoints.
+at 50 kb and 100 kb, as specified by ``--scan-resolutions``. A stage-1 FCN selects
+candidate loci using ``--candidate-cutoff`` (default 0.25), and the stage-2 ensemble
+classifies them using ``--sv-cutoff`` (default 0.2).
 
-SV predicted at coarser resolutions are progressively refined at higher resolutions.
-For example, an SV initially predicted at 100 kb (with a probability cutoff of 0.5,
-set by ``--prob-cutoff-1``) will be refined at 50 kb. If the probability at 50 kb exceeds
-the second cutoff (set by ``--prob-cutoff-2``), the SV will be further refined at 25 kb.
-Otherwise, the 50 kb coordinates are reported as final.
+After redundant predictions across resolutions are removed, coarser SV calls can be
+progressively refined at finer resolutions using ``--sv-cutoff``. In this example, a
+100 kb call can be refined at 50 kb and then at 25 kb. The 25 kb matrix is used for
+refinement. The ``--refine-resolutions`` list must include all scanning resolutions.
 
-SV predictions across all resolutions are merged in a non-redundant manner. For resolutions
-specified in ``--high-res``, the program performs refinement only—not genome-wide scanning.
-
-Computation is parallelized using 8 CPU cores (set via ``-p 8``). If a GPU is available and
+Preprocessing uses up to 8 CPU processes by default (set via ``-p``). If a GPU is available and
 the ``--cpu`` flag is not set, model inference will run on the GPU.
 
 Output interpretation
 ---------------------
-After ~5 minutes (depending on your machine), you will find the predicted SVs in a .txt file
-named "FY1199_EagleC2.SV_calls.txt" in your working directory::
+The predicted SVs are written to "FY1199_EagleC2.SV_calls.txt" in your working
+directory. This run reported 13 SVs. Two records from the output are shown below::
 
     $ cat FY1199_EagleC2.SV_calls.txt
 
-    chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	gap info
-    chr4	52200000	chr4	64400000	0.6095	1.42e-06	1.96e-06	7.996e-09	3.169e-08	9.618e-09	100000	100000	0,0
-    chr11	116800000	chr22	20300000	2.495e-11	1.013e-06	5.552e-07	7.897e-11	2.943e-12	1	50000	25000	0,0
+    chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	info	support_probabilities
+    chr4	52200000	chr4	64400000	0.5005	2.283e-08	2.652e-08	5.537e-12	1.031e-09	4.565e-11	100000	100000	0,0,0,0,0.692,	100000:0.50045085
+    chr11	116800000	chr22	20300000	2.657e-23	8.827e-16	1.846e-10	3.589e-23	1.749e-24	1	100000	25000	0,0,0,0,0.7402,0.9953	100000:1,50000:1,25000:0.99533713
 
-The known balanced translocation is successfully detected. The final breakpoint
-coordinates (chr11:116800000;chr22:20300000) are reported at 25 kb resolution (see
-the "fine-mapped resolution" column), while the SV was initially predicted at 50 kb
-(see the "original resolution" column). The last column, "gap info", indicates that
-there are no problematic bins in reference genome (hg38, as specified by the parameter
-``-g``) near either breakpoint (0,0).
+The ``original resolution`` column gives the resolution at which an SV was initially
+predicted. The ``fine-mapped resolution`` column gives the resolution of the reported
+breakpoint coordinates. The ``support_probabilities`` column lists the recorded
+support scores at different resolutions.
+
+The known balanced translocation between chromosomes 11 and 22 has an original
+resolution of 100 kb and a fine-mapped resolution of 25 kb, with recorded support
+at 100 kb, 50 kb, and 25 kb. Both calls shown above are visualized below.
 
 .. note::
     Valid Options for the ``--balance-type`` parameter are "ICE", "CNV" and "Raw".
@@ -256,33 +253,38 @@ there are no problematic bins in reference genome (hg38, as specified by the par
     within your working directory. You may remove this folder after the process completes to
     free up disk space.
 
-Prediction command used in the paper
-------------------------------------
-For the BT-474 Hi-C dataset in Figure 2, we used the following command
-(for HCC1954 and MCF7, the same parameters were used with different .mcool
-inputs)::
+Prediction commands used in the paper
+-------------------------------------
+For the BT-474 MboI Hi-C dataset, we used the following command with CNV-corrected
+contact matrices. The same parameters were used for HCC1954 and MCF7 with their
+respective MboI .mcool inputs and output prefixes::
 
-    $ predictSV --mcool BT474.used_for_SVpredict.mcool --resolutions 5000,10000,50000 \
-                --high-res 2000 -O BT474_EagleC2 -g hg38 --balance-type CNV \
-                -p 8 --intra-extend-size 2,2,1 --inter-extend-size 1,1,1
+    $ predictSV --mcool BT474_MboI.mcool -O BT474_CNV_allres \
+                --scan-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --refine-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --balance-type CNV -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
 
-For the HCC1954 Arima Hi-C dataset in Figure 3, we used the following command
-(we also ran with ``--balance-type Raw`` and ``--balance-type CNV``, keeping all
-other parameters unchanged)::
+For the HCC1954 Arima Hi-C dataset, we used ICE-normalized contact matrices::
 
-  $ predictSV --mcool HCC1954-Arima-allReps-filtered.mcool --resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-            --high-res 500 -O HCC1954-Arima -g hg38 --balance-type ICE \
-            -p 8 --entropy-cutoff 0.98 --intra-extend-size 3,3,3,2,2,2,1,1,1,1 \
-            --inter-extend-size 2,2,2,1,1,1,1,1,1,1
+    $ predictSV --mcool HCC1954-Arima-allReps-filtered.mcool -O HCC1954-Arima-allReps-filtered_ICE \
+                --scan-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --refine-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
 
-For the single-cell Hi-C datasets in Figure 6, we used the following command
-to predict SVs from pseudo-bulk contact matrices (we also ran with ``--balance-type Raw``,
-keeping all other parameters unchanged)::
+For the GM12878 intact Hi-C dataset, we used ICE-normalized contact matrices::
 
-    $ predictSV --mcool GBM39-pseudo-bulk.mcool --resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
-            --high-res 500 -O GBM39-pseudo-bulk -g hg38 --balance-type ICE \
-            -p 8 --entropy-cutoff 0.98 --intra-extend-size 3,2,2,2,1,1,1,1 \
-            --inter-extend-size 2,1,1,1,1,1,1,1
+    $ predictSV --mcool GM12878-intactHiC.mcool -O GM12878-intactHiC_ICE \
+                --scan-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --refine-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 12
+
+For the GBM39 single-cell Hi-C dataset, we predicted SVs from ICE-normalized
+pseudo-bulk contact matrices::
+
+    $ predictSV --mcool GBM39-pseudo-bulk.mcool -O GBM39-pseudo-bulk \
+                --scan-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --refine-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 8
 
 Visualize local contact patterns around SV breakpoints
 ======================================================
@@ -290,24 +292,25 @@ To assess the quality of predicted SVs, you can visualize the local contact
 patterns around the breakpoints using the *plot-SVbreaks* command.
 
 For example, the following command plots the contact map centered on the breakpoints
-of the balanced translocation detected in the previous step (see panel a)::
+of the known balanced translocation in FY1199 at 25 kb resolution (see panel a)::
 
     $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
                     --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
                     --window-width 15 -O chr11,116800000,chr22,20300000.25kb.png --dpi 800
 
-Similarly, this command visualizes the contact patterns around the breakpoints of another  
-intra-chromosomal SV detected earlier (see panel b)::
+Similarly, this command visualizes the contact patterns around the breakpoints of an
+example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b)::
 
     $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
                     --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
                     --window-width 15 -O chr4,52200000,chr4,64400000.100kb.png --max-value 1 --dpi 800
 
-As shown in the figures, the balanced translocation exhibits a clear butterfly-shaped
-contact pattern, consistent with the highest predicted probability for the "+-/-+" SV
-type (1). In contrast, the intra-chromosomal SV displays a strong interaction block
-in the upper-left quadrant, consistent with the highest predicted probability for the "++"
-SV type (0.6095) at the breakpoints.
+Both maps show 31 x 31 bins. The chromosome labels show the unit (Mb), and the
+numbers at the edges give the exact coordinates of each plotted window.
+
+The balanced translocation exhibits a clear butterfly-shaped contact pattern, consistent
+with the "+-/-+" SV type. The intra-chromosomal SV displays a strong interaction block
+in the upper-left quadrant, consistent with the "++" SV type.
 
 .. image:: ./images/SVbreaks.png
         :align: center
@@ -315,27 +318,19 @@ SV type (0.6095) at the breakpoints.
 
 Post-processing and filtering of SV predictions
 ===============================================
-As mentioned eariler, by default, *predictSV* outputs all predicted SVs with a maximum
-probability score greater than 0.5. However, you may want to filter the results further
-to reduce the number of false positives. To this end, the *filterSV* command can be used.
-This command takes as input a .txt file generated by the *predictSV* command and outputs
-a .txt file in the same format, containing only SVs that pass the specified filtering criteria.
+To filter the results further, use *filterSV*. This command takes the .txt file
+generated by *predictSV*, including the ``support_probabilities`` column, and outputs
+a .txt file in the same format containing the SVs that pass the filtering criteria.
 
-In figure 2, we applied the following command to filter SVs::
+To filter the BT-474 predictions with the default settings, run::
 
-    $ filterSV -i BT474_EagleC2_new.SV_calls.txt -o BT474_EagleC2_new.SV_calls.filtered.txt \
-               --res-cutoffs 0.5,0.65 --res-list 5000,10000
+    $ filterSV -i BT474_CNV_allres.SV_calls.txt -o BT474_CNV_allres.SV_calls.filtered.txt
 
-The key parameters here are ``--res-cutoffs`` and ``--res-list``. The former specifies the
-probability cutoffs for filtering SVs at different resolutions, while the latter specifies
-the corresponding resolutions.
-
-In this case, we set a cutoff of 0.5 for 5 kb resolution and 0.65 for 10 kb resolution.
-For each line in the input file, the program checks the finest resolution at which the
-SV was refined. If the resolution is not listed in ``--res-list``, the SV will be filtered out.
-Otherwise, it will check whether the associated probability score meets the cutoff specified
-in ``--res-cutoffs`` for that resolution. If the score is below the cutoff, the SV will also be
-excluded.
+By default, SVs fine-mapped to 5 kb or finer require at least one recorded support
+at 5 kb or finer with a probability of at least 0.5. Coarser SVs require at least
+three distinct support resolutions with probabilities of at least 0.5. These settings
+can be adjusted with ``--high-res``, ``--high-res-cutoff``, ``--low-res-cutoff``, and
+``--low-res-min-support``. Gap and chromosome-boundary filters also apply by default.
 
 Evaluation of predefined SVs
 ============================
@@ -385,6 +380,7 @@ information is reported:
 - Corresponding probability score
 - Resolution at which the SV was evaluated
 
+<<<<<<< HEAD
 Note: If there are no Hi-C signals within a 15x15 window centered on an SV at a given resolution,
 the SV will not be reported at that resolution. For resolutions with sufficient signal, the program
 performs no filtering—so the output may include SVs with very low probability scores.
@@ -394,3 +390,9 @@ Single cell score
 ============================
 
 input, args, output
+=======
+At each resolution, *evaluateSV* scores 31 x 31 bin windows and searches within 3 bins
+of each input breakpoint by default (controlled by ``--search-buffer``). An SV is
+reported at a resolution when a valid window is available. The output may include SVs
+with very low probability scores.
+>>>>>>> dfe72b6 (Update EagleC2)

@@ -4,7 +4,7 @@ import tensorflow as tf
 from collections import defaultdict
 from sklearn.cluster import dbscan
 from eaglec.utilities import distance_normaize_core, image_normalize, \
-    get_queue, dict2list, list2dict
+    get_queue, dict2list, list2dict, merge_support_probabilities
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +115,12 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
                 if not (c1, c2) in original_predictions[res][sv]:
                     original_predictions[res][sv][(c1, c2)] = {}
                     
-                original_predictions[res][sv][(c1, c2)][(p1, p2)] = [prob, '{0:.4g},'.format(fcn_score)]
+                support = {res: float(prob[maxi])}
+                previous = original_predictions[res][sv][(c1, c2)].get((p1, p2))
+                if previous is not None:
+                    support = merge_support_probabilities(previous[-1], support)
+                original_predictions[res][sv][(c1, c2)][(p1, p2)] = [
+                    prob, '{0:.4g},'.format(fcn_score), support]
 
         input_count += len(data)
         passed_count += batch_passed
@@ -211,12 +216,16 @@ def _inverse_target_bin_range(query_bin, target_resolution, query_resolution):
 
     return lower, upper
 
-def cross_resolution_support(by_res):
+def cross_resolution_support(by_res, propagate_support=False):
     """Find supported coarse calls by visiting only observed fine calls.
 
     This is the sparse equivalent of the forward-key membership produced by
     cross_resolution_mapping().  Each fine coordinate maps to at most two
     coarse bins per axis, including non-integer resolution ratios.
+
+    With propagate_support, copy coarse evidence into every matched fine call.
+    Coarse-to-fine iteration also carries evidence through successive matches.
+    This only mutates the private candidate copies made by the dedup caller.
     """
 
     supported = {}
@@ -245,6 +254,10 @@ def cross_resolution_support(by_res):
                                 coordinate = (target_x, target_y)
                                 if coordinate in target_coordinates:
                                     pair_supported.add(coordinate)
+                                    if propagate_support:
+                                        query = query_by_pair[k][(query_x, query_y)]
+                                        query[-1] = merge_support_probabilities(
+                                            query[-1], target_coordinates[coordinate][-1])
                     if pair_supported:
                         supported.setdefault(tr, {}).setdefault(
                             sv, {}
@@ -256,8 +269,24 @@ def remove_redundant_predictions(by_res):
 
     if not by_res:
         return {}
+    # Keep evidence dictionaries independent, including for branching matches.
+    copied = {}
+    for res, by_sv in by_res.items():
+        copied[res] = {}
+        for sv, by_pair in by_sv.items():
+            copied[res][sv] = {}
+            for pair, coordinates in by_pair.items():
+                copied[res][sv][pair] = {}
+                for coordinate, value in coordinates.items():
+                    record = list(value)
+                    if isinstance(record[-1], dict):
+                        record[-1] = record[-1].copy()
+                    else:
+                        record.append({res: float(np.max(record[0]))})
+                    copied[res][sv][pair][coordinate] = record
+    by_res = copied
     # remove redundant predictions at coarser resolutions
-    supported = cross_resolution_support(by_res)
+    supported = cross_resolution_support(by_res, propagate_support=True)
     resolutions = sorted(by_res, reverse=True)
     new = {}
     for i in range(len(resolutions)-1):
@@ -280,12 +309,27 @@ def remove_redundant_predictions(by_res):
 
 def cluster_SVs(sv_list, r=15000):
 
+    def supported_record(value, supports):
+        line = value['record']
+        strand_index = int(np.argmax(line[4:10]))
+        row = list(line[:-1] if isinstance(line[-1], dict) else line)
+        row.append(supports[strand_index].copy())
+        return type(line)(row)
+
     preSVs = defaultdict(dict)
     for line in sv_list:
         c1, p1, c2, p2 = line[:4]
         prob_ = line[4:10]
         key = (c1, c2)
-        preSVs[key][(p1, p2)] = {'prob':(max(prob_), sum(prob_)), 'record':line}
+        # Preserve evidence even when the original last-row-wins rule replaces
+        # a candidate at identical coordinates. Keep different strands separate.
+        supports = preSVs[key].get((p1, p2), {}).get('supports', {})
+        strand_index = int(np.argmax(prob_))
+        support = line[-1] if isinstance(line[-1], dict) else {line[10]: float(max(prob_))}
+        supports[strand_index] = merge_support_probabilities(
+            supports.get(strand_index, {}), support)
+        preSVs[key][(p1, p2)] = {
+            'prob': (max(prob_), sum(prob_)), 'record': line, 'supports': supports}
 
     SVs = []
     for chrom in preSVs:
@@ -296,21 +340,29 @@ def cluster_SVs(sv_list, r=15000):
         if len(pos) >= 2:
             pool = set()
             _, labels = dbscan(pos, eps=r, min_samples=2)
+            cluster_supports = {}
+            for p, label in zip(sort_list, labels):
+                if label == -1:
+                    continue
+                supports = cluster_supports.setdefault(label, {})
+                for strand_index, support in by_sv[p[1]]['supports'].items():
+                    supports[strand_index] = merge_support_probabilities(
+                        supports.get(strand_index, {}), support)
             for i, p in enumerate(sort_list):
                 if p[1] in pool:
                     continue
                 c = labels[i]
                 if c==-1:
                     pool.add(p[1])
-                    SVs.append(by_sv[p[1]]['record'])
+                    SVs.append(supported_record(by_sv[p[1]], by_sv[p[1]]['supports']))
                 else:
-                    SVs.append(by_sv[p[1]]['record'])
+                    SVs.append(supported_record(by_sv[p[1]], cluster_supports[c]))
                     sub = pos[labels==c]
                     for q in sub:
                         pool.add(tuple(q))
         else:
             for key in by_sv:
-                SVs.append(by_sv[key]['record'])
+                SVs.append(supported_record(by_sv[key], by_sv[key]['supports']))
     
     return SVs
 
@@ -493,8 +545,10 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
                         # This avoids replacing a stable coarse-resolution confidence
                         # with a noisier fine-resolution probability.
                         info[7] = qr
-                        # the first part of info[-1] is always fcn_score
-                        info[-1] = '{0},{1:.4g}'.format(info[-1].split(',')[0], prob_tmp[best_i][idx])
+                        # info ends with the existing score string, then support metadata.
+                        info[-2] = '{0},{1:.4g}'.format(info[-2].split(',')[0], prob_tmp[best_i][idx])
+                        info[-1] = merge_support_probabilities(
+                            info[-1], {qr: float(prob_tmp[best_i][idx])})
                         nL.append(coords_tmp[best_i] + tuple(info))
                     else:
                         sv_list.append(line_map[k])

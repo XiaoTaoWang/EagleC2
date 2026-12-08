@@ -10,7 +10,7 @@ def getargs():
     
     parser = argparse.ArgumentParser(
         description='''Filter EagleC2 SV calls using probability, FCN score, refinement score,
-        gap status, chromosome-boundary status, and refined resolution.''',
+        gap status, chromosome-boundary status, refined resolution, and breakpoint span.''',
         formatter_class=argparse.ArgumentDefaultsHelpFormatter
     )
 
@@ -24,10 +24,33 @@ def getargs():
     parser.add_argument('-o', '--output', required=True,
                         help='Output file name.')
 
-    parser.add_argument('--prob-cutoff', type=float, default=0.2,
-                        help='Global minimum SV probability cutoff.')
-    parser.add_argument('--prob-cutoffs',
-                        help='Resolution-specific probability cutoffs, e.g. "5000:0.3,10000:0.5".')
+    parser.add_argument('--high-res', type=int, default=5000,
+                        help='''For SVs fine-mapped to this resolution or finer (in bp),
+                        require at least one passing support at this resolution or finer.''')
+    parser.add_argument('--high-res-cutoff', type=float, default=0.5,
+                        help='Minimum support probability for high-resolution SVs.')
+    parser.add_argument('--low-res-cutoff', type=float, default=0.5,
+                        help='Minimum support probability for coarser SVs.')
+    parser.add_argument('--low-res-min-support', type=int, default=3,
+                        help='''Minimum number of distinct passing resolutions for coarser SVs,
+                        counting all support resolutions. Must be at least 1.''')
+    parser.add_argument('--low-res-single-support-cutoff', '--single-support-cutoff',
+                        dest='single_support_cutoff', type=float, default=None,
+                        help='''For coarser SVs, allow one support with probability >= this
+                        cutoff to satisfy the support requirement. Must be between 0 and 1;
+                        disabled when omitted.''')
+    parser.add_argument('--reciprocal-prob-cutoff', type=float, default=None,
+                        help='''Keep SVs whose highest-probability class is ++/-- or +-/-+
+                        and whose class probability is >= this cutoff, bypassing other filters
+                        except span limits. Must be between 0 and 1; disabled when omitted.''')
+    parser.add_argument('--min-span-bins', type=int,
+                        help='''For intra-chromosomal SVs, require breakpoint span to be strictly
+                        greater than this many times the fine-mapped resolution. Must be a
+                        non-negative integer; disabled when omitted.''')
+    parser.add_argument('--min-span-length', type=int,
+                        help='''For intra-chromosomal SVs, require breakpoint span to be strictly
+                        greater than this length in bp. Must be a non-negative integer;
+                        disabled when omitted.''')
     parser.add_argument('--fcn-cutoff', type=float, default=0.0,
                         help='Minimum FCN scanning score.')
     parser.add_argument('--refine-cutoff', type=float, default=0.0,
@@ -46,18 +69,18 @@ def getargs():
     if not commands:
         commands.append('-h')
     args = parser.parse_args(commands)
+    if args.low_res_min_support < 1:
+        parser.error('--low-res-min-support must be at least 1.')
+    if args.single_support_cutoff is not None and not 0 <= args.single_support_cutoff <= 1:
+        parser.error('--low-res-single-support-cutoff must be between 0 and 1.')
+    if args.reciprocal_prob_cutoff is not None and not 0 <= args.reciprocal_prob_cutoff <= 1:
+        parser.error('--reciprocal-prob-cutoff must be between 0 and 1.')
+    if args.min_span_bins is not None and args.min_span_bins < 0:
+        parser.error('--min-span-bins must be a non-negative integer.')
+    if args.min_span_length is not None and args.min_span_length < 0:
+        parser.error('--min-span-length must be a non-negative integer.')
 
     return args, commands
-
-def parse_prob_cutoffs(cutoff_str):
-
-    cutoffs = {}
-    if cutoff_str:
-        for item in cutoff_str.split(','):
-            res, val = item.split(':')
-            cutoffs[int(res)] = float(val)
-
-    return cutoffs
 
 def parse_eaglec2_file(filepath):
 
@@ -65,6 +88,9 @@ def parse_eaglec2_file(filepath):
     header = ""
     with open(filepath, 'r') as source:
         header = source.readline().rstrip()
+        if 'support_probabilities' not in header.split('\t'):
+            raise ValueError('Input file must contain the support_probabilities column.')
+        support_index = header.split('\t').index('support_probabilities')
 
         for line in source:
             raw = line.rstrip('\n')
@@ -72,6 +98,15 @@ def parse_eaglec2_file(filepath):
 
             if len(parts) < 13:
                 continue
+
+            support = {}
+            if len(parts) <= support_index:
+                raise ValueError('Missing support_probabilities field in input row.')
+            for item in parts[support_index].split(','):
+                if item:
+                    res, prob = item.split(':')
+                    res, prob = int(res), float(prob)
+                    support[res] = max(support.get(res, prob), prob)
 
             c1, p1_str, c2, p2_str = parts[:4]
             p1, p2 = int(p1_str), int(p2_str)
@@ -112,7 +147,9 @@ def parse_eaglec2_file(filepath):
 
             pool[key] = {
                 'line': raw + '\n',
+                'chrom1': c1, 'pos1': p1, 'chrom2': c2, 'pos2': p2,
                 'probs': probs,
+                'support_probabilities': support,
                 'res_origin': res_origin,
                 'res_finemapped': res_finemapped,
                 'gap_x': gap_x,
@@ -125,16 +162,37 @@ def parse_eaglec2_file(filepath):
 
     return pool, header
 
-def keep_sv(data, args, prob_cutoffs):
+def keep_sv(data, args):
 
-    prob_max = max(data['probs'])
-    res = data['res_origin']
+    min_span_bins = getattr(args, 'min_span_bins', None)
+    min_span_length = getattr(args, 'min_span_length', None)
+    if (min_span_bins is not None or min_span_length is not None) and data['chrom1'] == data['chrom2']:
+        span = abs(data['pos2'] - data['pos1'])
+        if min_span_bins is not None and span <= min_span_bins * data['res_finemapped']:
+            return False
+        if min_span_length is not None and span <= min_span_length:
+            return False
 
-    # resolution-specific cutoff
-    cutoff = prob_cutoffs.get(res, args.prob_cutoff)
+    reciprocal_cutoff = getattr(args, 'reciprocal_prob_cutoff', None)
+    if reciprocal_cutoff is not None:
+        probs = data['probs']
+        # Class order is ++, +-, -+, --, ++/--, +-/-+; ties use the first class.
+        max_class = max(range(len(probs)), key=probs.__getitem__)
+        if max_class in (4, 5) and probs[max_class] >= reciprocal_cutoff:
+            return True
 
-    if prob_max < cutoff:
-        return False
+    is_high_res = data['res_finemapped'] <= args.high_res
+    cutoff = args.high_res_cutoff if is_high_res else args.low_res_cutoff
+    supported_res = [res for res, prob in data['support_probabilities'].items()
+                     if prob >= cutoff]
+    if is_high_res:
+        if not any(res <= args.high_res for res in supported_res):
+            return False
+    elif len(supported_res) < args.low_res_min_support:
+        single_cutoff = getattr(args, 'single_support_cutoff', None)
+        if single_cutoff is None or not any(
+                prob >= single_cutoff for prob in data['support_probabilities'].values()):
+            return False
 
     # boundary filter
     if not args.keep_boundary_svs:
@@ -169,12 +227,10 @@ def run():
         sv_pool, header = parse_eaglec2_file(args.input_file)
         print(f"Loaded {len(sv_pool)} SVs")
 
-        prob_cutoffs = parse_prob_cutoffs(args.prob_cutoffs)
-
         svs_filtered = {}
 
         for key, data in sv_pool.items():
-            if keep_sv(data, args, prob_cutoffs):
+            if keep_sv(data, args):
                 svs_filtered[key] = data['line']
 
         print(f"Retained {len(svs_filtered)} SVs after filtering")

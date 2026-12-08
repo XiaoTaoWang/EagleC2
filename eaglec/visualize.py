@@ -18,7 +18,8 @@ def load_sv_full(fil):
     with open(fil, 'r') as source:
         source.readline()
         for line in source:
-            c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, ng = line.rstrip().split()
+            (c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6,
+             res1, res2, ng, _) = line.rstrip('\r\n').split('\t')
             p1, p2 = int(p1), int(p2)
             prob1, prob2, prob3, prob4, prob5, prob6 = float(prob1), float(prob2), float(prob3), float(prob4), float(prob5), float(prob6)
             res1, res2 = int(res1), int(res2)
