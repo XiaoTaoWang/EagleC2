@@ -56,11 +56,12 @@ for EagleC2 by executing the following commands (for Linux users)::
     $ conda config --add channels defaults
     $ conda config --add channels bioconda
     $ conda config --add channels conda-forge
-    $ mamba create -n EagleC2 hdbscan numba statsmodels python=3.11 cooler=0.9 joblib=1.3 numpy=1.26 scikit-learn=1.4 "tensorflow>=2.16"
+    $ mamba create -n EagleC2 python=3.11 pip cooler=0.9 numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
     $ mamba activate EagleC2
+    $ pip install tensorflow==2.17.0 keras==3.6.0
     $ pip install eaglec
 
-This will intall the core dependencies required to run EagleC2.
+This will install the core dependencies required to run EagleC2.
 
 If you also wish to use the visualization module, please install the following
 additional packages (*pyBigWig* is only required if you want to plot signals
@@ -72,17 +73,17 @@ If you plan to use the gene fusion annotation module, please install::
 
     $ mamba install pyensembl
 
-For macOS users (tested on Apple M-series chips only), you can install EagleC2
+For macOS users on Apple Silicon, you can install EagleC2
 and its dependencies with::
 
     $ conda config --add channels defaults
     $ conda config --add channels bioconda
     $ conda config --add channels conda-forge
     $ mamba clean --all
-    $ mamba create -n EagleC2gpu python=3.11 hdbscan numba statsmodels joblib=1.3 numpy=1.26 scikit-learn=1.4
+    $ mamba create -n EagleC2gpu python=3.11 pip numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
     $ mamba activate EagleC2gpu
-    $ pip install --no-cache-dir cooler==0.9.1
-    $ pip install --no-cache-dir tensorflow==2.16.1 keras==3.3.3
+    $ pip install --no-cache-dir cooler==0.9.3
+    $ pip install --no-cache-dir tensorflow==2.17.0 keras==3.6.0
     $ pip install --no-cache-dir tensorflow-metal==1.1.0
     $ pip install eaglec
 
