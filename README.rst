@@ -422,14 +422,13 @@ Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal S
 The output ``sv_scores.txt`` is a tab-separated file with a header. It preserves
 the four input columns and row order and adds score columns for the requested
 intra- and inter-chromosomal resolutions. Columns for the other SV type are
-blank. Undefined scores are written as ``NaN``. The table shows scores from
+blank. Undefined scores are written as ``NaN``. The example shows scores from
 one LC500 cell rounded to three decimal places.
 
-======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
-chrom1  chrom2  pos1      pos2       intra_score_50000  intra_score_100000  intra_score_250000  inter_score_100000  inter_score_250000
-======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
-chr5    chr5    24710000  23040000   4.163              1.483               1.145
-chr14   chr14   27125000  27065000   0.683              0.727               0.677
-chr12   chr3    68400000  11700000                                                              1.892               2.517
-chr12   chr4    68500000  159250000                                                             0.000               0.839
-======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
+.. code-block:: text
+
+    chrom1  chrom2  pos1      pos2       intra_score_50000  intra_score_100000  intra_score_250000  inter_score_100000  inter_score_250000
+    chr5    chr5    24710000  23040000   4.163              1.483               1.145
+    chr14   chr14   27125000  27065000   0.683              0.727               0.677
+    chr12   chr3    68400000  11700000                                                              1.892               2.517
+    chr12   chr4    68500000  159250000                                                             0.000               0.839
