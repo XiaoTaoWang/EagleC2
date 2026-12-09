@@ -43,6 +43,7 @@ Navigation
 - `Post-processing and filtering of SV predictions`_
 - `Visualize local contact patterns around SV breakpoints`_
 - `Evaluation of predefined SVs`_
+- `Single cell score`_
 
 Installation
 ============
@@ -386,4 +387,49 @@ reported at a resolution when a valid window is available. The output may includ
 with very low probability scores.
 
 Single cell score
-================
+=================
+
+The `single-cell scoring script <manuscript_analysis/score_single_cell.py>`_
+scores candidate SVs by dividing observed by expected Hi-C contacts in a window
+around each breakpoint pair.
+
+The single-cell ``.mcool`` file must contain all requested resolutions. The SV
+list has no header and contains one candidate per line, with four whitespace-separated
+columns in the order ``chrom1 chrom2 pos1 pos2``. Coordinates are zero-based and
+in bp. Use chromosome names ``chr1`` through ``chr22`` or ``chrX``. Save these
+four candidates from the LC499/LC500 list as ``svs.txt``.
+
+.. code-block:: text
+
+    chr5   chr5   24710000  23040000
+    chr14  chr14  27125000  27065000
+    chr12  chr3   68400000  11700000
+    chr12  chr4   68500000  159250000
+
+Run the command from the repository root with Python 3.10 or later and the
+Cooler, NumPy, joblib, and scikit-learn packages listed under `Installation`_.
+Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal SVs.
+
+.. code-block:: bash
+
+    python manuscript_analysis/score_single_cell.py \
+        --mcool cell.mcool \
+        --sv-list svs.txt \
+        --intra-res 50000,100000,250000 \
+        --inter-res 100000,250000 \
+        --output sv_scores.txt
+
+The output ``sv_scores.txt`` is a tab-separated file with a header. It preserves
+the four input columns and row order and adds score columns for the requested
+intra- and inter-chromosomal resolutions. Columns for the other SV type are
+blank. Undefined scores are written as ``NaN``. The table shows scores from
+one LC500 cell rounded to three decimal places.
+
+======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
+chrom1  chrom2  pos1      pos2       intra_score_50000  intra_score_100000  intra_score_250000  inter_score_100000  inter_score_250000
+======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
+chr5    chr5    24710000  23040000   4.163              1.483               1.145
+chr14   chr14   27125000  27065000   0.683              0.727               0.677
+chr12   chr3    68400000  11700000                                                              1.892               2.517
+chr12   chr4    68500000  159250000                                                             0.000               0.839
+======  ======  ========  =========  =================  ==================  ==================  ==================  ==================
