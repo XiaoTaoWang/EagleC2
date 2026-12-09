@@ -1,0 +1,7 @@
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+*.mcool
+*.bam
+*.bai
+.DS_Store
