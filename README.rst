@@ -389,7 +389,7 @@ with very low probability scores.
 Single cell score
 =================
 
-The `single-cell scoring script <manuscript_analysis/score_single_cell.py>`_
+The `single-cell scoring script <manuscript_analysis/score-single-cell.py>`_
 scores candidate SVs by dividing observed by expected Hi-C contacts in a window
 around each breakpoint pair.
 
@@ -412,7 +412,7 @@ Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal S
 
 .. code-block:: bash
 
-    python manuscript_analysis/score_single_cell.py \
+    python manuscript_analysis/score-single-cell.py \
         --mcool cell.mcool \
         --sv-list svs.txt \
         --intra-res 50000,100000,250000 \
