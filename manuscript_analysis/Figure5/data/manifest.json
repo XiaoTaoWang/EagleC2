@@ -74,7 +74,8 @@
     ]
   },
   "sha256": {
-    "data/inputs/GM12878-intactHiC_ICE.stage2.SV_calls.txt": "ebba0329930bbc019d10e9811088d3a5e09f54f5a02f5ab486db2316f5282cb5",
+    "data/inputs/GM12878-intactHiC_ICE.SV_calls.filtered.txt": "f956dfaea7581e6e2a1c937d01e483c1a46adfec7b6b0789bf434884904da8ad",
+    "data/inputs/GM12878-intactHiC_ICE.SV_calls.txt": "ebba0329930bbc019d10e9811088d3a5e09f54f5a02f5ab486db2316f5282cb5",
     "data/inputs/NA12878_hq_v1.2.svs.dedup.tsv": "7f02b03b7c8fbe9d39d9dc95234d13e96f02d1852824cbd8f5e5c0072bf41990",
     "data/inputs/downsampled/GM12878-intactHiC.1000000000_0_ICE.SV_calls.filtered.txt": "af3546967fb7e5c6ce1f68433f0b9581495aad93ad71f9095baf02207b764ef4",
     "data/inputs/downsampled/GM12878-intactHiC.1000000000_0_ICE.SV_calls.txt": "7d3c4b35aa1416b0ce60e0b9b06fcc188cafd576e404ed11488f53f7c54d57f2",
@@ -108,7 +109,6 @@
     "data/inputs/downsampled/GM12878-intactHiC.800000000_2_ICE.SV_calls.txt": "2874403e1d1ae03cd4e353778018b76fb2b80291743b777904a06ee0bab6db1e",
     "data/inputs/downsampled/prediction_settings.tsv": "9a0076d9f2e351ec55c4a34358d67822265ed8604042b5866080b87d7af1d124",
     "data/inputs/filter.sh": "b82a143116e374dfc42175169d06fee4430a696902d6e70a3aeac2d45cfcf584",
-    "data/inputs/span.filtered.txt": "f956dfaea7581e6e2a1c937d01e483c1a46adfec7b6b0789bf434884904da8ad",
     "data/intermediate/repeat_coverage.tsv": "e48f2343ff563a419422c0318be3d97e1c6e1f9b95378c47fb25a0594d9670ee",
     "data/intermediate/wgs_read_support.tsv": "99e2ee34e7661f36aa8793e81bf935b59c7d1adb762f84d03b51b51eb2e653fb"
   }
