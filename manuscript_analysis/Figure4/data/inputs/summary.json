@@ -1,6 +1,6 @@
 {
   "prediction": {
-    "path": "data/inputs/HCC1954-Arima-allReps-filtered_ICE.stage2.SV_calls.filtered.txt",
+    "path": "data/inputs/HCC1954-Arima-allReps-filtered_ICE.SV_calls.filtered.txt",
     "sha256": "fb76ab4b5af244878ec964be8a85fa98432b2de9d8d893f077c4b0ef72c3753c",
     "unfiltered_sha256": "0c41a877a2721eda340c75feb33f48ad22361cd9ece50dba048a205557541f7d",
     "unfiltered_rows": 6198
