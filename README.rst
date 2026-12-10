@@ -50,42 +50,47 @@ Installation
 EagleC2 and all required dependencies can be installed using `mamba <https://github.com/conda-forge/miniforge>`_
 and `pip <https://pypi.org/project/pip/>`_.
 
-After you have installed *mamba* successfully, you can create a conda environment
-for EagleC2 by executing the following commands (for Linux users)::
+After installing *mamba* on Linux, create a conda environment and install EagleC2.
 
-    $ conda config --add channels defaults
-    $ conda config --add channels bioconda
-    $ conda config --add channels conda-forge
-    $ mamba create -n EagleC2 python=3.11 pip cooler=0.9 numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
-    $ mamba activate EagleC2
-    $ pip install tensorflow==2.17.0 keras==3.6.0
-    $ pip install eaglec
+.. code-block:: bash
+
+    conda config --add channels defaults
+    conda config --add channels bioconda
+    conda config --add channels conda-forge
+    mamba create -n EagleC2 python=3.11 pip cooler=0.9 numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
+    mamba activate EagleC2
+    pip install tensorflow==2.17.0 keras==3.6.0
+    pip install eaglec
 
 This will install the core dependencies required to run EagleC2.
 
-If you also wish to use the visualization module, please install the following
-additional packages (*pyBigWig* is only required if you want to plot signals
-from BigWig files)::
+The visualization module uses *matplotlib*. Add *pyBigWig* to plot signals from
+BigWig files.
 
-    $ mamba install matplotlib pyBigWig
+.. code-block:: bash
 
-If you plan to use the gene fusion annotation module, please install::
+    mamba install matplotlib pyBigWig
 
-    $ mamba install pyensembl
+Install *pyensembl* to use the gene fusion annotation module.
 
-For macOS users on Apple Silicon, you can install EagleC2
-and its dependencies with::
+.. code-block:: bash
 
-    $ conda config --add channels defaults
-    $ conda config --add channels bioconda
-    $ conda config --add channels conda-forge
-    $ mamba clean --all
-    $ mamba create -n EagleC2gpu python=3.11 pip numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
-    $ mamba activate EagleC2gpu
-    $ pip install --no-cache-dir cooler==0.9.3
-    $ pip install --no-cache-dir tensorflow==2.17.0 keras==3.6.0
-    $ pip install --no-cache-dir tensorflow-metal==1.1.0
-    $ pip install eaglec
+    mamba install pyensembl
+
+On Apple Silicon, use the following commands to install EagleC2 and its dependencies.
+
+.. code-block:: bash
+
+    conda config --add channels defaults
+    conda config --add channels bioconda
+    conda config --add channels conda-forge
+    mamba clean --all
+    mamba create -n EagleC2gpu python=3.11 pip numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
+    mamba activate EagleC2gpu
+    pip install --no-cache-dir cooler==0.9.3
+    pip install --no-cache-dir tensorflow==2.17.0 keras==3.6.0
+    pip install --no-cache-dir tensorflow-metal==1.1.0
+    pip install eaglec
 
 Similarly, if you would like to use the visualization or gene fusion annotation modules
 on macOS, please install *matplotlib*, *pyBigWig*, and *pyensembl* as described above.
@@ -176,9 +181,11 @@ commands below are expected to be executed in a terminal window.
 
 1. Unzip the pre-trained models
 -------------------------------
-Place the downloaded pre-trained models in your working directory and unzip the archive::
+Place the downloaded pre-trained models in your working directory and unzip the archive.
 
-    $ unzip EagleC2-models.zip
+.. code-block:: bash
+
+    unzip EagleC2-models.zip
 
 2. Download the test dataset
 -----------------------------
@@ -190,16 +197,20 @@ same directory as the pre-trained models.
 
 3. Run the SV prediction command
 --------------------------------
-Execute the following command to perform SV prediction on this Hi-C dataset::
+Run *predictSV* on the test Hi-C dataset.
 
-    $ predictSV --mcool FY1199.used_for_SVpredict.mcool --model-path EagleC2-models \
-                --scan-resolutions 50000,100000 --refine-resolutions 25000,50000,100000 \
-                --chroms 4 11 22 --balance-type ICE -g hg38 -p 8 \
-                -O FY1199_EagleC2_chr4_chr11_chr22
+.. code-block:: bash
 
-To view a full description of each parameter, run::
+    predictSV --mcool FY1199.used_for_SVpredict.mcool --model-path EagleC2-models \
+              --scan-resolutions 50000,100000 --refine-resolutions 25000,50000,100000 \
+              --chroms 4 11 22 --balance-type ICE -g hg38 -p 8 \
+              -O FY1199_EagleC2_chr4_chr11_chr22
 
-    $ predictSV -h
+Use the help option to see a description of each parameter.
+
+.. code-block:: bash
+
+    predictSV -h
 
 What happens when you run the above command
 -------------------------------------------
@@ -221,9 +232,15 @@ Output interpretation
 ---------------------
 After approximately 3 minutes (depending on your machine), the predicted SVs are
 written to "FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt" in your working directory.
-This run reported 4 SVs. Two records from the output are shown below::
+This run reported 4 SVs. View the output with ``cat``.
 
-    $ cat FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt
+.. code-block:: bash
+
+    cat FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt
+
+Two records from the output are shown below.
+
+.. code-block:: text
 
     chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	info	support_probabilities
     chr4	52200000	chr4	64400000	0.5005	2.282e-08	2.651e-08	5.534e-12	1.031e-09	4.563e-11	100000	100000	0,0,0,0,0.692,	100000:0.5004878
@@ -262,34 +279,42 @@ Prediction commands used in the paper
 -------------------------------------
 For the BT-474 MboI Hi-C dataset, we used the following command with CNV-corrected
 contact matrices. The same parameters were used for HCC1954 and MCF7 with their
-respective MboI .mcool inputs and output prefixes::
+respective MboI .mcool inputs and output prefixes.
 
-    $ predictSV --mcool BT474_MboI.mcool -O BT474_CNV_allres \
-                --scan-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --refine-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --balance-type CNV -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
+.. code-block:: bash
 
-For the HCC1954 Arima Hi-C dataset, we used ICE-normalized contact matrices::
+    predictSV --mcool BT474_MboI.mcool -O BT474_CNV_allres \
+              --scan-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type CNV -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
 
-    $ predictSV --mcool HCC1954-Arima-allReps-filtered.mcool -O HCC1954-Arima-allReps-filtered_ICE \
-                --scan-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --refine-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
+We used ICE-normalized contact matrices for the HCC1954 Arima Hi-C dataset.
 
-For the GM12878 intact Hi-C dataset, we used ICE-normalized contact matrices::
+.. code-block:: bash
 
-    $ predictSV --mcool GM12878-intactHiC.mcool -O GM12878-intactHiC_ICE \
-                --scan-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --refine-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 12
+    predictSV --mcool HCC1954-Arima-allReps-filtered.mcool -O HCC1954-Arima-allReps-filtered_ICE \
+              --scan-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
+
+We used ICE-normalized contact matrices for the GM12878 intact Hi-C dataset.
+
+.. code-block:: bash
+
+    predictSV --mcool GM12878-intactHiC.mcool -O GM12878-intactHiC_ICE \
+              --scan-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 12
 
 For the GBM39 single-cell Hi-C dataset, we predicted SVs from ICE-normalized
-pseudo-bulk contact matrices::
+pseudo-bulk contact matrices.
 
-    $ predictSV --mcool GBM39-pseudo-bulk.mcool -O GBM39-pseudo-bulk \
-                --scan-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --refine-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
-                --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 8
+.. code-block:: bash
+
+    predictSV --mcool GBM39-pseudo-bulk.mcool -O GBM39-pseudo-bulk \
+              --scan-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 8
 
 Post-processing and filtering of SV predictions
 ===============================================
@@ -297,9 +322,11 @@ To filter the results further, use *filterSV*. This command takes the .txt file
 generated by *predictSV*, including the ``support_probabilities`` column, and outputs
 a .txt file in the same format containing the SVs that pass the filtering criteria.
 
-To filter the BT-474 predictions with the default settings, run::
+Apply the default filters to the BT-474 predictions.
 
-    $ filterSV -i BT474_CNV_allres.SV_calls.txt -o BT474_CNV_allres.SV_calls.filtered.txt
+.. code-block:: bash
+
+    filterSV -i BT474_CNV_allres.SV_calls.txt -o BT474_CNV_allres.SV_calls.filtered.txt
 
 By default, SVs fine-mapped to 5 kb or finer require at least one recorded support
 at 5 kb or finer with a probability of at least 0.5. Coarser SVs require at least
@@ -313,18 +340,22 @@ To assess the quality of predicted SVs, you can visualize the local contact
 patterns around the breakpoints using the *plot-SVbreaks* command.
 
 For example, the following command plots the contact map centered on the breakpoints
-of the known balanced translocation in FY1199 at 25 kb resolution (see panel a)::
+of the known balanced translocation in FY1199 at 25 kb resolution (see panel a).
 
-    $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
-                    --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
-                    --window-width 15 -O chr11,116800000,chr22,20300000.25kb.png --dpi 800
+.. code-block:: bash
+
+    plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
+                  --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
+                  --window-width 15 -O chr11,116800000,chr22,20300000.25kb.png --dpi 800
 
 Similarly, this command visualizes the contact patterns around the breakpoints of an
-example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b)::
+example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b).
 
-    $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
-                    --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
-                    --window-width 15 -O chr4,52200000,chr4,64400000.100kb.png --max-value 1 --dpi 800
+.. code-block:: bash
+
+    plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
+                  --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
+                  --window-width 15 -O chr4,52200000,chr4,64400000.100kb.png --max-value 1 --dpi 800
 
 Both maps show 31 x 31 bins. The chromosome labels show the unit (Mb), and the
 numbers at the edges give the exact coordinates of each plotted window.
@@ -345,31 +376,41 @@ and a .txt file with breakpoint coordinates, and outputs a .txt file containing 
 results.
 
 To demonstrate its usage, download the example SV file (`HCC1954-SVs.txt <https://www.jianguoyun.com/p/DfffNUkQh9qdDBiv-oIGIAA>`_, which contains a
-subset of SVs identified from WGS in HCC1954 cells) and the HCC1954 Arima Hi-C `.mcool <https://www.jianguoyun.com/p/DflNa78Qh9qdDBjz-YIGIAA>`_ file::
+subset of SVs identified from WGS in HCC1954 cells) and the HCC1954 Arima Hi-C `.mcool <https://www.jianguoyun.com/p/DflNa78Qh9qdDBjz-YIGIAA>`_ file.
 
-  $ head HCC1954-SVs.txt
+.. code-block:: bash
 
-  chr2	131643352	chr7	44807635
-  chr21	41391239	chr8	120011960
-  chr16	34171022	chr20	30928661
-  chr22	32887577	chr5	116559449
-  chr5	118443982	chr8	109240006
+    head HCC1954-SVs.txt
+
+.. code-block:: text
+
+    chr2	131643352	chr7	44807635
+    chr21	41391239	chr8	120011960
+    chr16	34171022	chr20	30928661
+    chr22	32887577	chr5	116559449
+    chr5	118443982	chr8	109240006
 
 The input SV file should contain breakpoint coordinates: chrom1, pos1, chrom2, and pos2 in the first
 four columns, separated by tabs or spaces. The file may include additional columns, but they will be
 ignored during evaluation. 
 
-Then run the following command::
+Run *evaluateSV* with the downloaded files.
 
-  $ evaluateSV -i HCC1954-SVs.txt -m HCC1954-Arima-allReps-filtered.mcool -O HCC1954-SVs.EagleC2 \
+.. code-block:: bash
+
+    evaluateSV -i HCC1954-SVs.txt -m HCC1954-Arima-allReps-filtered.mcool -O HCC1954-SVs.EagleC2 \
                --model-path EagleC2-models --resolutions 5000,10000,50000 --balance-type Raw
 
 This command evaluates the SVs using raw contact signals at 5 kb, 10 kb, and 50 kb resolutions.
 
 After a few minutes, the results will be written to a .txt file named "HCC1954-SVs.EagleC2.txt" in
-your working directory::
+your working directory. Preview the results with ``head``.
 
-  $ head -5 HCC1954-SVs.EagleC2.txt
+.. code-block:: bash
+
+    head -5 HCC1954-SVs.EagleC2.txt
+
+.. code-block:: text
 
     chrom1	pos1	chrom2	pos2	strand	probability	resolution
     chr2	131643352	chr7	44807635	++/--	2.068e-08	50000
