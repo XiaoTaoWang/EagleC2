@@ -194,7 +194,8 @@ Execute the following command to perform SV prediction on this Hi-C dataset::
 
     $ predictSV --mcool FY1199.used_for_SVpredict.mcool --model-path EagleC2-models \
                 --scan-resolutions 50000,100000 --refine-resolutions 25000,50000,100000 \
-                --balance-type ICE -g hg38 -O FY1199_EagleC2
+                --chroms 4 11 22 --balance-type ICE -g hg38 -p 8 \
+                -O FY1199_EagleC2_chr4_chr11_chr22
 
 To view a full description of each parameter, run::
 
@@ -202,8 +203,9 @@ To view a full description of each parameter, run::
 
 What happens when you run the above command
 -------------------------------------------
-This command performs genome-wide SV prediction on ICE-normalized contact matrices
-at 50 kb and 100 kb, as specified by ``--scan-resolutions``. A stage-1 FCN selects
+This command performs SV prediction on ICE-normalized contact matrices for chromosomes
+4, 11, and 22, including their intra- and inter-chromosomal interactions. It scans at
+50 kb and 100 kb, as specified by ``--scan-resolutions``. A stage-1 FCN selects
 candidate loci using ``--candidate-cutoff`` (default 0.25), and the stage-2 ensemble
 classifies them using ``--sv-cutoff`` (default 0.2).
 
@@ -217,14 +219,15 @@ the ``--cpu`` flag is not set, model inference will run on the GPU.
 
 Output interpretation
 ---------------------
-The predicted SVs are written to "FY1199_EagleC2.SV_calls.txt" in your working
-directory. This run reported 13 SVs. Two records from the output are shown below::
+After approximately 3 minutes (depending on your machine), the predicted SVs are
+written to "FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt" in your working directory.
+This run reported 4 SVs. Two records from the output are shown below::
 
-    $ cat FY1199_EagleC2.SV_calls.txt
+    $ cat FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt
 
     chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	info	support_probabilities
-    chr4	52200000	chr4	64400000	0.5005	2.283e-08	2.652e-08	5.537e-12	1.031e-09	4.565e-11	100000	100000	0,0,0,0,0.692,	100000:0.50045085
-    chr11	116800000	chr22	20300000	2.657e-23	8.827e-16	1.846e-10	3.589e-23	1.749e-24	1	100000	25000	0,0,0,0,0.7402,0.9953	100000:1,50000:1,25000:0.99533713
+    chr4	52200000	chr4	64400000	0.5005	2.282e-08	2.651e-08	5.534e-12	1.031e-09	4.563e-11	100000	100000	0,0,0,0,0.692,	100000:0.5004878
+    chr11	116800000	chr22	20300000	2.652e-23	8.813e-16	1.843e-10	3.581e-23	1.745e-24	1	100000	25000	0,0,0,0,0.7402,0.9953	100000:1,50000:1,25000:0.995336
 
 The ``original resolution`` column gives the resolution at which an SV was initially
 predicted. The ``fine-mapped resolution`` column gives the resolution of the reported
