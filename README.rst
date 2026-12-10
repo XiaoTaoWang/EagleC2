@@ -69,13 +69,13 @@ BigWig files.
 
 .. code-block:: bash
 
-    mamba install matplotlib pyBigWig
+    mamba install numpy=1.26 matplotlib=3.9 pybigwig=0.3.22
 
 Install *pyensembl* to use the gene fusion annotation module.
 
 .. code-block:: bash
 
-    mamba install pyensembl
+    mamba install numpy=1.26 pyensembl=2.3.13
 
 On Apple Silicon, use the following commands to install EagleC2 and its dependencies.
 
