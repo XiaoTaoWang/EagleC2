@@ -1,25 +1,16 @@
 EagleC2
 =======
-Hi-C has emerged as a powerful tool for detecting structural variations (SVs), but its
-sensitivity remains limited—particularly for SVs lacking canonical contact patterns. Here,
-we introduce EagleC2, a next-generation deep-learning framework that integrates an ensemble
-of convolutional neural networks (CNNs) with diverse architectures, trained on over 2.7
-million image patches from 51 cancer Hi-C datasets with matched whole-genome sequencing
-(WGS) data. EagleC2 substantially outperforms its predecessor (EagleC) and other state-of-the-art
-methods, achieving consistently higher precision and recall across diverse validation datasets.
-Notably, it enables the discovery of non-canonical SVs—including complex rearrangements and
-fusions involving extremely small fragments—that are frequently missed by existing tools. In
-individual cancer genomes, EagleC2 detects over a thousand previously unrecognized SVs, the
-majority of which are supported by orthogonal evidence. To support clinical and diagnostic
-applications, EagleC2 also offers a rapid evaluation mode for accurately screening predefined
-SV lists, even at ultra-low coverage (e.g., 1x depth). When applied to single-cell Hi-C data
-from glioblastoma before and after erlotinib treatment, EagleC2 reveals extensive SV heterogeneity
-and dynamic structural changes, including events overlooked by conventional pipelines. These
-findings establish EagleC2 as a powerful and versatile framework for SV discovery, with broad
-applications in genome research, cancer biology, diagnostics, and therapeutic development.
-
-.. image:: ./images/framework.png
-        :align: center
+Chromatin interaction assays are promising approaches for detecting structural variations (SVs),
+but comprehensive identification of SVs from these data remains challenging. Here, we present EagleC2,
+a framework combining a lightweight fully convolutional network and ensemble learning for efficient
+genome-wide SV detection at bin sizes as small as 10 bp. Using EagleC2, we assess how assay choice and
+sequencing depth affect SV detection across resolutions. We show that EagleC2 recognizes complex SVs and
+achieves substantially higher precision and recall than existing Hi-C-based methods. Using intact Hi-C data
+from karyotypically normal cells, EagleC2 detects germline SVs involving fragments as short as approximately 100 bp.
+EagleC2 also identifies additional SVs missed by whole-genome sequencing callers, particularly in repetitive regions.
+Applied to glioblastoma single-cell Hi-C, EagleC2 reveals SV-defined subpopulations and treatment-associated changes
+in cell composition and extrachromosomal DNA (ecDNA) profiles. Together, EagleC2 provides a general and scalable framework
+for comprehensive SV detection and extends the SV detection capabilities of chromatin interaction assays to subkilobase scales.
 
 Unique features of EagleC2
 ==========================
@@ -27,9 +18,9 @@ Compared with the original EagleC, EagleC2 has the following unique features:
 
 - EagleC2 is able to detect non-canonical SVs, including fine-scale complex rearrangements
   (multiple SVs clustered within a local window) and fusions involving extremely small fragments
-- EagleC2 offers a rapid evaluation mode for accurately screening predefined SV lists,
-  even at ultra-low coverage (e.g., 1x depth)
+- EagleC2 offers a rapid evaluation mode for accurately screening predefined SV lists
 - EagleC2 supports arbitrary resolutions, without requiring model re-training for each resolution
+- EagleC2 enables subkilobase SV detection at Hi-C bin sizes as small as 10 bp
 - EagleC2 enables fast genome-wide SV prediction on large Hi-C datasets without the need for
   distributed computing across multiple nodes
 - EagleC2 supports both CPU and GPU inference
@@ -69,13 +60,13 @@ BigWig files.
 
 .. code-block:: bash
 
-    mamba install numpy=1.26 matplotlib=3.9 pybigwig=0.3.22
+    mamba install matplotlib=3.9 pybigwig=0.3.22
 
 Install *pyensembl* to use the gene fusion annotation module.
 
 .. code-block:: bash
 
-    mamba install numpy=1.26 pyensembl=2.3.13
+    mamba install pyensembl=2.3.13
 
 On Apple Silicon, use the following commands to install EagleC2 and its dependencies.
 
@@ -87,9 +78,7 @@ On Apple Silicon, use the following commands to install EagleC2 and its dependen
     mamba clean --all
     mamba create -n EagleC2gpu python=3.11 pip numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
     mamba activate EagleC2gpu
-    pip install --no-cache-dir cooler==0.9.3
-    pip install --no-cache-dir tensorflow==2.17.0 keras==3.6.0
-    pip install --no-cache-dir tensorflow-metal==1.1.0
+    pip install --no-cache-dir numpy==1.26.4 pandas==3.0.6 cooler==0.9.3 tensorflow==2.17.0 keras==3.6.0 tensorflow-metal==1.1.0
     pip install eaglec
 
 Similarly, if you would like to use the visualization or gene fusion annotation modules
@@ -338,6 +327,7 @@ Visualize local contact patterns around SV breakpoints
 ======================================================
 To assess the quality of predicted SVs, you can visualize the local contact
 patterns around the breakpoints using the *plot-SVbreaks* command.
+Specify the output filename with ``-O``.
 
 For example, the following command plots the contact map centered on the breakpoints
 of the known balanced translocation in FY1199 at 25 kb resolution (see panel a).
@@ -346,7 +336,7 @@ of the known balanced translocation in FY1199 at 25 kb resolution (see panel a).
 
     plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
                   --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
-                  --window-width 15 -O chr11,116800000,chr22,20300000.25kb.png --dpi 800
+                  --window-width 15 -O chr11_116800000_chr22_20300000.25kb.png --dpi 800
 
 Similarly, this command visualizes the contact patterns around the breakpoints of an
 example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b).
@@ -355,7 +345,7 @@ example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b).
 
     plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
                   --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
-                  --window-width 15 -O chr4,52200000,chr4,64400000.100kb.png --max-value 1 --dpi 800
+                  --window-width 15 -O chr4_52200000_chr4_64400000.100kb.png --max-value 1 --dpi 800
 
 Both maps show 31 x 31 bins. The chromosome labels show the unit (Mb), and the
 numbers at the edges give the exact coordinates of each plotted window.
@@ -438,11 +428,9 @@ The `single-cell scoring script <manuscript_analysis/score-single-cell.py>`_
 scores candidate SVs by dividing observed by expected Hi-C contacts in a window
 around each breakpoint pair.
 
-The single-cell ``.mcool`` file must contain all requested resolutions. The SV
-list has no header and contains one candidate per line, with four whitespace-separated
-columns in the order ``chrom1 chrom2 pos1 pos2``. Coordinates are zero-based and
-in bp. Use chromosome names ``chr1`` through ``chr22`` or ``chrX``. Save these
-four candidates from the LC499/LC500 list as ``svs.txt``.
+The single-cell ``.mcool`` file must contain all requested resolutions.
+Provide a headerless, tab-separated SV list with four columns in the order
+``chrom1 chrom2 pos1 pos2``.
 
 .. code-block:: text
 
@@ -451,8 +439,7 @@ four candidates from the LC499/LC500 list as ``svs.txt``.
     chr12  chr3   68400000  11700000
     chr12  chr4   68500000  159250000
 
-Run the command from the repository root with Python 3.10 or later and the
-Cooler, NumPy, joblib, and scikit-learn packages listed under `Installation`_.
+Run the command from the repository root directory.
 Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal SVs.
 
 .. code-block:: bash
@@ -467,8 +454,7 @@ Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal S
 The output ``sv_scores.txt`` is a tab-separated file with a header. It preserves
 the four input columns and row order and adds score columns for the requested
 intra- and inter-chromosomal resolutions. Columns for the other SV type are
-blank. Undefined scores are written as ``NaN``. The example shows scores from
-one LC500 cell rounded to three decimal places.
+blank. Undefined scores are written as ``NaN``.
 
 .. code-block:: text
 

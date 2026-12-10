@@ -1,0 +1,29 @@
+{
+  "prevalence_denominator": 9204,
+  "min_cells": 47,
+  "source_svs": 1233,
+  "filtered_svs": 729,
+  "sv_groups": 536,
+  "retained_cells": 8223,
+  "cell_cutoffs": [
+    {
+      "sample": "LC499",
+      "raw_cells": 3068,
+      "cutoff": 148.0,
+      "dropped_nonfinite": 7,
+      "dropped_low_nnz": 305,
+      "retained_cells": 2756,
+      "tie_rule": "keep raw_nnz_sv >= cutoff"
+    },
+    {
+      "sample": "LC500",
+      "raw_cells": 6136,
+      "cutoff": 70.0,
+      "dropped_nonfinite": 78,
+      "dropped_low_nnz": 591,
+      "retained_cells": 5467,
+      "tie_rule": "keep raw_nnz_sv >= cutoff"
+    }
+  ],
+  "dedup": "complete linkage; finite member max; all unknown stays NaN"
+}

@@ -1,0 +1,107 @@
+{
+  "score_data_version": "pred.101326",
+  "paper_analysis": {
+    "source": "100kb.analysis/paper_figure/analysis.h5ad",
+    "source_sha256": "c6040179ccf5f771ab5cba3d6eb9eda225beb8f08d00293373cbe8e124505910",
+    "embedding": "X_umap_paper",
+    "umap_candidate": 19,
+    "cells": 8223,
+    "sv_groups": 536
+  },
+  "panel_e": {
+    "resolution_bp": 25000,
+    "cluster_cell_counts": {
+      "0": 1338,
+      "1": 1067,
+      "2": 776,
+      "3": 1871,
+      "4": 2153,
+      "5": 1018
+    },
+    "pseudobulk_qc_sha256": "5e8385e11d392b05706a95151fa26db3a689b416847effe2eac895b25fbc6483",
+    "raw_files": {
+      "raw/gencode.v49.annotation.gtf.gz": {
+        "bytes": 93374019,
+        "sha256": "d6e6fe0515c95b2a8cd36a853c1989cee9115c736c60237c56ae92b9daaaf7c4"
+      },
+      "raw/cluster_0.sorted.pairs.gz.mcool": {
+        "bytes": 91270547,
+        "sha256": "65fbd00b1eeed0ff21575a618a07e8aecfa7d6aa3d3b46d40eaee51cb608316d"
+      },
+      "raw/cluster_1.sorted.pairs.gz.mcool": {
+        "bytes": 92846393,
+        "sha256": "ac0b17dc4e64334298fa368df0d1c7bfae4ab3ab31350cc4e5ebebfe15b71c33"
+      },
+      "raw/cluster_2.sorted.pairs.gz.mcool": {
+        "bytes": 99013051,
+        "sha256": "974c975c95b75f9e295b57519c18cab7354cf935bb508f605f45fc9fb63a38e6"
+      },
+      "raw/cluster_3.sorted.pairs.gz.mcool": {
+        "bytes": 158342964,
+        "sha256": "74f9aaeb0284e3fe7d0234b3fd6939b4fdf96b4a8db37aded0b299d3ae7a3547"
+      },
+      "raw/cluster_4.sorted.pairs.gz.mcool": {
+        "bytes": 116279784,
+        "sha256": "1bd16b3807e85563db9f09d6b6f5bbd8da9735af2330ce84d965d24d29f2496f"
+      },
+      "raw/cluster_5.sorted.pairs.gz.mcool": {
+        "bytes": 46034093,
+        "sha256": "08ed0c3f8de20f78379407c0f1e6cd62c17238594662de69b4461f76ac6e473a"
+      }
+    }
+  },
+  "uncompressed_scores_sha256": {
+    "inputs/contact_LC499_100000.csv.gz": "c737dde6832f66d47566aebd61d79234f5083b9eb5a7bab814c1aa81af677dbb",
+    "inputs/contact_LC500_100000.csv.gz": "309aae6e095524baacd9f12d973e00a3816dde157e095a13e840c0853fa83989"
+  },
+  "bundled_files": {
+    "inputs/LC499_LC500_class.csv": {
+      "bytes": 764012,
+      "sha256": "4e830230e9b15bdfa9d9a73906f9a5ba2702ab7b7ad01a7f750806ffaf79273a"
+    },
+    "inputs/LC499_LC500_ecDNA.csv": {
+      "bytes": 280087,
+      "sha256": "7893250d111a5d39e36c2c30116545ee183e26adb952136cfe73f7853d48650d"
+    },
+    "inputs/cancer_gene_pos.txt": {
+      "bytes": 76600,
+      "sha256": "9f780d3eeb6facc28f1714caabdd6ac004c186d9e4b75293ce2e8927b40dba1c"
+    },
+    "inputs/contact_LC499_100000.csv.gz": {
+      "bytes": 10108776,
+      "sha256": "d4df41cd91082f81e89720681916b94da98ae0974b26e7f2c4da820ac9403405"
+    },
+    "inputs/contact_LC500_100000.csv.gz": {
+      "bytes": 18198199,
+      "sha256": "8a239ecaf1440e08dbcc23daa01c50caf528d2126d8958c1243dbe9a81272398"
+    },
+    "inputs/hg38male.chrom.sizes": {
+      "bytes": 376,
+      "sha256": "2c49968ec40d099dfd03d6930c7b224688dadb415c34495f36807ccb3f0253bb"
+    },
+    "inputs/merge_union_probs_max.pkl": {
+      "bytes": 45375,
+      "sha256": "3584de736b447ab3294330915d22cbc02acdd1c6f6594c53ba9282047315acd5"
+    },
+    "inputs/prediction_union.txt": {
+      "bytes": 36388,
+      "sha256": "08a8f05b1ef16749e15f40d17a9b81c56e83958fad800ca9ad4a52fac8bd7a29"
+    },
+    "intermediate/filter_summary.json": {
+      "bytes": 688,
+      "sha256": "60473972b0180b07133a51f6cd057a390ff6f8ba050825baaedaa0284179548d"
+    },
+    "intermediate/panel_e_counts.npz": {
+      "bytes": 198368,
+      "sha256": "f642e00319a396e1e213c905f0a416150b9d911cb88b979fc595cbec56d18088"
+    },
+    "intermediate/panel_e_gene_models.tsv": {
+      "bytes": 4460,
+      "sha256": "32a247a87f93a9b8de49d2706df3219fef7f2c2403d6d51cb98c40d4d0fb6825"
+    },
+    "intermediate/paper_cells.tsv.gz": {
+      "bytes": 147315,
+      "sha256": "d14d56364a869980b6318c588a77a3043c08a4bb831099f70739ee37050b93b6"
+    }
+  }
+}

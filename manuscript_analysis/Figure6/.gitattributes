@@ -1,0 +1,3 @@
+# Preserve the original bytes recorded in data/manifest.json.
+data/inputs/LC499_LC500_class.csv -text whitespace=cr-at-eol
+data/inputs/LC499_LC500_ecDNA.csv -text whitespace=cr-at-eol
