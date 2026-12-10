@@ -4,10 +4,13 @@ Chromatin interaction assays are promising approaches for detecting structural v
 but comprehensive identification of SVs from these data remains challenging. Here, we present EagleC2,
 a framework combining a lightweight fully convolutional network and ensemble learning for efficient
 genome-wide SV detection at bin sizes as small as 10 bp. Using EagleC2, we assess how assay choice and
-sequencing depth affect SV detection across resolutions. We show that EagleC2 recognizes complex SVs and
+sequencing depth affect SV detection across resolutions.
+
+We show that EagleC2 recognizes complex SVs and
 achieves substantially higher precision and recall than existing Hi-C-based methods. Using intact Hi-C data
 from karyotypically normal cells, EagleC2 detects germline SVs involving fragments as short as approximately 100 bp.
 EagleC2 also identifies additional SVs missed by whole-genome sequencing callers, particularly in repetitive regions.
+
 Applied to glioblastoma single-cell Hi-C, EagleC2 reveals SV-defined subpopulations and treatment-associated changes
 in cell composition and extrachromosomal DNA (ecDNA) profiles. Together, EagleC2 provides a general and scalable framework
 for comprehensive SV detection and extends the SV detection capabilities of chromatin interaction assays to subkilobase scales.
@@ -319,18 +322,26 @@ to your working directory.
 
     filterSV -i HCC1954-Arima-allReps-filtered_ICE.SV_calls.txt \
         -o HCC1954-Arima-allReps-filtered_ICE.SV_calls.filtered.txt \
-        --high-res 1000 --min-span-length 5000
+        --high-res 1000 --high-res-cutoff 0.5 \
+        --low-res-cutoff 0.5 --low-res-min-support 3 \
+        --min-span-length 5000
 
-This example sets the high-resolution threshold to 1 kb and requires
-intra-chromosomal SVs to span more than 5 kb. It retains 1,029 of the
-6,198 input SVs.
+In this example:
 
-By default, SVs fine-mapped to 5 kb or finer require at least one recorded support
-at 5 kb or finer with a probability of at least 0.5. Coarser SVs require at least
-three distinct support resolutions with probabilities of at least 0.5. These settings
-can be adjusted with ``--high-res``, ``--high-res-cutoff``, ``--low-res-cutoff``, and
-``--low-res-min-support``. The default filters also exclude SVs with a combined gap
-count greater than 2 or a breakpoint flagged as near a chromosome boundary.
+- SVs fine-mapped at 1 kb or finer require at least one support at 1 kb or finer
+  with a probability of at least 0.5.
+- SVs fine-mapped at coarser resolutions require at least three distinct
+  support resolutions, each with a probability of at least 0.5.
+- Intra-chromosomal SVs must span more than 5 kb between their breakpoints.
+
+The default gap and chromosome-boundary filters also apply. This example retains
+1,029 of the 6,198 input SVs.
+
+Without ``--high-res``, the high-resolution threshold defaults to 5 kb. Both
+probability cutoffs default to 0.5, and ``--low-res-min-support`` defaults to 3.
+The span filter is disabled unless specified. By default, ``--max-gap`` is 2,
+and SVs flagged near a chromosome boundary are excluded unless
+``--keep-boundary-svs`` is used.
 
 Visualize local contact patterns around SV breakpoints
 ======================================================
