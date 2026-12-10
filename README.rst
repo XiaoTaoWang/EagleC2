@@ -59,7 +59,7 @@ After installing *mamba* on Linux, create a conda environment and install EagleC
     conda config --add channels conda-forge
     mamba create -n EagleC2 python=3.11 pip cooler=0.9 numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
     mamba activate EagleC2
-    pip install tensorflow==2.17.0 keras==3.6.0
+    pip install tensorflow[and-cuda]==2.17.0 keras==3.6.0
     pip install eaglec
 
 This will install the core dependencies required to run EagleC2.

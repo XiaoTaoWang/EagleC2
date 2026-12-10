@@ -130,6 +130,7 @@ def run():
         argtxt = '\n'.join(arglist)
         logger.info('\n' + argtxt)
 
+        import cooler, time, tempfile, joblib
         import tensorflow as tf
 
         if args.cpu:
@@ -138,7 +139,6 @@ def run():
             logger.info('Running on CPU only.')
             #logger.info('Visible devices: {0}'.format(tf.config.get_visible_devices('GPU')))
 
-        import cooler, time, tempfile, joblib
         from eaglec.utilities import calculate_expected, load_gap
         from eaglec.searchCandidates import collect_candidate_patches, iter_cooler_scan_candidates
         from eaglec.predictCore import load_ensemble_models, load_fcn_model, predict, refine_predictions
