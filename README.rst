@@ -444,42 +444,28 @@ with very low probability scores.
 Single-cell SV scoring
 ======================
 
-The `single-cell scoring script <manuscript_analysis/score-single-cell.py>`_
-scores candidate SVs by dividing observed by expected Hi-C contacts in a window
-around each breakpoint pair.
+The `scoring script <manuscript_analysis/score-SV-singlecell.py>`_ scores
+candidate SVs across single-cell Hi-C matrices.
 
-The single-cell ``.mcool`` file must contain all requested resolutions.
-Provide a headerless, tab-separated SV list with four columns in the order
-``chrom1 chrom2 pos1 pos2``.
+Save the `SV list <manuscript_analysis/Figure6/data/inputs/prediction_union.txt>`_
+as ``prediction_union.txt`` in the repository root. It is a headerless TSV with
+columns ``chrom1 chrom2 pos1 pos2``.
 
-.. code-block:: text
-
-    chr5   chr5   24710000  23040000
-    chr14  chr14  27125000  27065000
-    chr12  chr3   68400000  11700000
-    chr12  chr4   68500000  159250000
-
-Run the command from the repository root directory.
-Give separate comma-separated bin sizes in bp for intra- and inter-chromosomal SVs.
+The ``.mcool`` archive link is pending. Place the LC499 files directly in
+``single_cell_mcools/LC499/``, one file per cell. Each file must contain the
+requested resolutions.
 
 .. code-block:: bash
 
-    python manuscript_analysis/score-single-cell.py \
-        --mcool cell.mcool \
-        --sv-list svs.txt \
-        --intra-res 50000,100000,250000 \
-        --inter-res 100000,250000 \
-        --output sv_scores.txt
+    python manuscript_analysis/score-SV-singlecell.py \
+        --mcool-dir single_cell_mcools/LC499 \
+        --sv-list prediction_union.txt \
+        --intra-res 100000 --inter-res 250000 \
+        --output scores/contact_LC499_100000.csv
 
-The output ``sv_scores.txt`` is a tab-separated file with a header. It preserves
-the four input columns and row order and adds score columns for the requested
-intra- and inter-chromosomal resolutions. Columns for the other SV type are
-blank. Undefined scores are written as ``NaN``.
+The CSV has one row per cell, with the cell ID followed by SV scores.
+If either resolution list has multiple bin sizes, each score column ends
+in ``@<bp>``, such as ``@250000``.
 
-.. code-block:: text
-
-    chrom1  chrom2  pos1      pos2       intra_score_50000  intra_score_100000  intra_score_250000  inter_score_100000  inter_score_250000
-    chr5    chr5    24710000  23040000   4.163              1.483               1.145
-    chr14   chr14   27125000  27065000   0.683              0.727               0.677
-    chr12   chr3    68400000  11700000                                                              1.892               2.517
-    chr12   chr4    68500000  159250000                                                             0.000               0.839
+See the `LC499 example output
+<manuscript_analysis/Figure6/data/inputs/contact_LC499_100000.csv.gz>`_.
