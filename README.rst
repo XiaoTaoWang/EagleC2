@@ -1,19 +1,6 @@
 EagleC2
 =======
-Chromatin interaction assays are promising approaches for detecting structural variations (SVs),
-but comprehensive identification of SVs from these data remains challenging. Here, we present EagleC2,
-a framework combining a lightweight fully convolutional network and ensemble learning for efficient
-genome-wide SV detection at bin sizes as small as 10 bp. Using EagleC2, we assess how assay choice and
-sequencing depth affect SV detection across resolutions.
-
-We show that EagleC2 recognizes complex SVs and
-achieves substantially higher precision and recall than existing Hi-C-based methods. Using intact Hi-C data
-from karyotypically normal cells, EagleC2 detects germline SVs involving fragments as short as approximately 100 bp.
-EagleC2 also identifies additional SVs missed by whole-genome sequencing callers, particularly in repetitive regions.
-
-Applied to glioblastoma single-cell Hi-C, EagleC2 reveals SV-defined subpopulations and treatment-associated changes
-in cell composition and extrachromosomal DNA (ecDNA) profiles. Together, EagleC2 provides a general and scalable framework
-for comprehensive SV detection and extends the SV detection capabilities of chromatin interaction assays to subkilobase scales.
+Chromatin interaction assays are promising approaches for detecting structural variations (SVs), but comprehensive identification of SVs from these data remains challenging. Here, we present EagleC2, a framework combining a lightweight fully convolutional network and ensemble learning for efficient genome-wide SV detection at bin sizes as small as 10 bp. Using EagleC2, we assess how assay choice and sequencing depth affect SV detection across resolutions. We show that EagleC2 recognizes complex SVs and achieves substantially higher precision and recall than existing Hi-C-based methods. Using intact Hi-C data from karyotypically normal cells, EagleC2 detects germline SVs involving fragments as short as approximately 100 bp. EagleC2 also identifies additional SVs missed by whole-genome sequencing callers, particularly in repetitive regions. Applied to glioblastoma single-cell Hi-C, EagleC2 reveals SV-defined subpopulations and treatment-associated changes in cell composition and extrachromosomal DNA (ecDNA) profiles. Together, EagleC2 provides a general and scalable framework for comprehensive SV detection and extends the SV detection capabilities of chromatin interaction assays to subkilobase scales.
 
 Unique features of EagleC2
 ==========================
