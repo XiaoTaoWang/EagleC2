@@ -17,8 +17,8 @@ def getargs():
 
     parser.add_argument('--cool-uri', required=True, help='''Cool URI.''')
     parser.add_argument('--sv-file', required=True, help='''Path to a file outputted by the predictSV command.
-                        The file contains 13 columns: chrom1, pos1, chrom2, pos2, probabilities for ++, +-, -+,
-                        --, ++/--, and +-/-+, original resolution, fine-mapped resolution, and an info field.
+                        The file contains 14 columns with chrom1, pos1, chrom2, pos2, probabilities for ++, +-, -+,
+                        --, ++/--, and +-/-+, original resolution, fine-mapped resolution, info, and support_probabilities.
                         The info field encodes gap counts, chromosome-boundary flags, and original/refined support
                         scores.''')
     parser.add_argument('-O', '--output-figure-name', required=True, help='''Output figure name.''')

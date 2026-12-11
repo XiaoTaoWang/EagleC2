@@ -1,10 +1,12 @@
-import joblib, glob, os, cooler, eaglec
+import joblib, glob, os, cooler, eaglec, logging, time
 import numpy as np
 import tensorflow as tf
 from collections import defaultdict
 from sklearn.cluster import dbscan
 from eaglec.utilities import distance_normaize_core, image_normalize, \
-    get_queue, dict2list, list2dict
+    get_queue, dict2list, list2dict, merge_support_probabilities
+
+logger = logging.getLogger(__name__)
 
 def load_fcn_model():
 
@@ -88,15 +90,21 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
     queue = get_queue(cache_folder, maxn=100000, pattern='collect*.pkl')
     original_predictions = {}
     SV_labels = ['++', '+-', '-+', '--', '++/--', '+-/-+']
-    for data in queue:
+    inference_started = time.perf_counter()
+    input_count = 0
+    passed_count = 0
+    for batch_index, data in enumerate(queue, start=1):
+        batch_started = time.perf_counter()
         images = np.r_[[d[0] for d in data]]
         info = [d[1] for d in data]
         prob_mean = predict_with_ensemble_models(images, models, batch_size)
+        batch_passed = 0
         for i in range(prob_mean.shape[0]):
             res, c1, p1, c2, p2, fcn_score = info[i]
             prob = prob_mean[i]
             maxi = prob.argmax()
             if prob[maxi] > prob_cutoff:
+                batch_passed += 1
                 sv = SV_labels[maxi]
                 if not res in original_predictions:
                     original_predictions[res] = {}
@@ -107,15 +115,69 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
                 if not (c1, c2) in original_predictions[res][sv]:
                     original_predictions[res][sv][(c1, c2)] = {}
                     
-                original_predictions[res][sv][(c1, c2)][(p1, p2)] = [prob, '{0:.4g},'.format(fcn_score)]
-    
+                support = {res: float(prob[maxi])}
+                previous = original_predictions[res][sv][(c1, c2)].get((p1, p2))
+                if previous is not None:
+                    support = merge_support_probabilities(previous[-1], support)
+                original_predictions[res][sv][(c1, c2)][(p1, p2)] = [
+                    prob, '{0:.4g},'.format(fcn_score), support]
+
+        input_count += len(data)
+        passed_count += batch_passed
+        logger.info(
+            'Stage-2 batch %d: input=%d, passed=%d, total_input=%d, '
+            'total_passed=%d, elapsed=%.3fs',
+            batch_index, len(data), batch_passed, input_count,
+            passed_count, time.perf_counter()-batch_started
+        )
+
+    pre_dedup_count = sum(
+        len(coordinates)
+        for by_sv in original_predictions.values()
+        for by_pair in by_sv.values()
+        for coordinates in by_pair.values()
+    )
+    logger.info(
+        'Stage-2 inference completed: input=%d, passed=%d, unique=%d, '
+        'elapsed=%.3fs',
+        input_count, passed_count, pre_dedup_count,
+        time.perf_counter()-inference_started
+    )
+
+    dedup_started = time.perf_counter()
     original_predictions = remove_redundant_predictions(original_predictions)
+    post_dedup_count = sum(
+        len(coordinates)
+        for by_sv in original_predictions.values()
+        for by_pair in by_sv.values()
+        for coordinates in by_pair.values()
+    )
+    logger.info(
+        'Cross-resolution dedup completed: before=%d, after=%d, '
+        'removed=%d, elapsed=%.3fs',
+        pre_dedup_count, post_dedup_count,
+        pre_dedup_count-post_dedup_count,
+        time.perf_counter()-dedup_started
+    )
+
+    annotation_started = time.perf_counter()
     gap_annotated = {}
     for res in original_predictions:
+        resolution_started = time.perf_counter()
         sv_list = dict2list(original_predictions[res], res)
         clustered = cluster_SVs(sv_list, r=2*res)
         gap_annotated[res] = list2dict(check_gaps_and_bounds(clustered, ref_gaps), res)
-    
+        logger.info(
+            'Cluster/gap resolution %d: input=%d, output=%d, elapsed=%.3fs',
+            res, len(sv_list), len(clustered),
+            time.perf_counter()-resolution_started
+        )
+
+    logger.info(
+        'Clustering and gap annotation completed: elapsed=%.3fs',
+        time.perf_counter()-annotation_started
+    )
+
     return gap_annotated
 
 def cross_resolution_mapping(by_res):
@@ -147,44 +209,99 @@ def cross_resolution_mapping(by_res):
     
     return mappable
 
+def _inverse_target_bin_range(query_bin, target_resolution, query_resolution):
+
+    lower = query_bin * query_resolution // target_resolution
+    upper = ((query_bin + 1) * query_resolution - 1) // target_resolution
+
+    return lower, upper
+
+def cross_resolution_support(by_res, propagate_support=False):
+    """Find supported coarse calls by visiting only observed fine calls.
+
+    This is the sparse equivalent of the forward-key membership produced by
+    cross_resolution_mapping().  Each fine coordinate maps to at most two
+    coarse bins per axis, including non-integer resolution ratios.
+
+    With propagate_support, copy coarse evidence into every matched fine call.
+    Coarse-to-fine iteration also carries evidence through successive matches.
+    This only mutates the private candidate copies made by the dedup caller.
+    """
+
+    supported = {}
+    resolutions = sorted(by_res, reverse=True)
+    for i in range(len(resolutions)-1):
+        tr = resolutions[i]
+        for j in range(i+1, len(resolutions)):
+            qr = resolutions[j]
+            for sv, target_by_pair in by_res[tr].items():
+                if sv not in by_res[qr]:
+                    continue
+                query_by_pair = by_res[qr][sv]
+                for k, target_coordinates in target_by_pair.items():
+                    if k not in query_by_pair:
+                        continue
+                    pair_supported = set()
+                    for query_x, query_y in query_by_pair[k]:
+                        x_lower, x_upper = _inverse_target_bin_range(
+                            query_x, tr, qr
+                        )
+                        y_lower, y_upper = _inverse_target_bin_range(
+                            query_y, tr, qr
+                        )
+                        for target_x in range(x_lower, x_upper+1):
+                            for target_y in range(y_lower, y_upper+1):
+                                coordinate = (target_x, target_y)
+                                if coordinate in target_coordinates:
+                                    pair_supported.add(coordinate)
+                                    if propagate_support:
+                                        query = query_by_pair[k][(query_x, query_y)]
+                                        query[-1] = merge_support_probabilities(
+                                            query[-1], target_coordinates[coordinate][-1])
+                    if pair_supported:
+                        supported.setdefault(tr, {}).setdefault(
+                            sv, {}
+                        ).setdefault(k, set()).update(pair_supported)
+
+    return supported
+
 def remove_redundant_predictions(by_res):
 
     if not by_res:
-      return {}
+        return {}
+    # Keep evidence dictionaries independent, including for branching matches.
+    copied = {}
+    for res, by_sv in by_res.items():
+        copied[res] = {}
+        for sv, by_pair in by_sv.items():
+            copied[res][sv] = {}
+            for pair, coordinates in by_pair.items():
+                copied[res][sv][pair] = {}
+                for coordinate, value in coordinates.items():
+                    record = list(value)
+                    if isinstance(record[-1], dict):
+                        record[-1] = record[-1].copy()
+                    else:
+                        record.append({res: float(np.max(record[0]))})
+                    copied[res][sv][pair][coordinate] = record
+    by_res = copied
     # remove redundant predictions at coarser resolutions
-    mapping_table = cross_resolution_mapping(by_res)
+    supported = cross_resolution_support(by_res, propagate_support=True)
     resolutions = sorted(by_res, reverse=True)
     new = {}
     for i in range(len(resolutions)-1):
         tr = resolutions[i]
-        for sv in by_res[tr]:
-            for k in by_res[tr][sv]:
-                for tx, ty in by_res[tr][sv][k]:
-                    support = []
-                    for j in range(i+1, len(resolutions)):
-                        qr = resolutions[j]
-                        if not sv in by_res[qr]:
-                            support.append(False)
-                        else:
-                            if not k in by_res[qr][sv]:
-                                support.append(False)
-                            else:
-                                if (tx, ty) in mapping_table[(tr, qr)][sv][k]:
-                                    support.append(True)
-                                else:
-                                    support.append(False)
-                    
-                    if sum(support) == 0:
-                        if not tr in new:
-                            new[tr] = {}
-                        
-                        if not sv in new[tr]:
-                            new[tr][sv] = {}
-                        
-                        if not k in new[tr][sv]:
-                            new[tr][sv][k] = {}
-                        
-                        new[tr][sv][k][(tx, ty)] = by_res[tr][sv][k][(tx, ty)]
+        supported_by_sv = supported.get(tr, {})
+        for sv, by_pair in by_res[tr].items():
+            supported_by_pair = supported_by_sv.get(sv, {})
+            for k, coordinates in by_pair.items():
+                supported_coordinates = supported_by_pair.get(k, set())
+                for coordinate, value in coordinates.items():
+                    if coordinate in supported_coordinates:
+                        continue
+                    new.setdefault(tr, {}).setdefault(
+                        sv, {}
+                    ).setdefault(k, {})[coordinate] = value
     
     new[resolutions[-1]] = by_res[resolutions[-1]]
     
@@ -192,12 +309,27 @@ def remove_redundant_predictions(by_res):
 
 def cluster_SVs(sv_list, r=15000):
 
+    def supported_record(value, supports):
+        line = value['record']
+        strand_index = int(np.argmax(line[4:10]))
+        row = list(line[:-1] if isinstance(line[-1], dict) else line)
+        row.append(supports[strand_index].copy())
+        return type(line)(row)
+
     preSVs = defaultdict(dict)
     for line in sv_list:
         c1, p1, c2, p2 = line[:4]
         prob_ = line[4:10]
         key = (c1, c2)
-        preSVs[key][(p1, p2)] = {'prob':(max(prob_), sum(prob_)), 'record':line}
+        # Preserve evidence even when the original last-row-wins rule replaces
+        # a candidate at identical coordinates. Keep different strands separate.
+        supports = preSVs[key].get((p1, p2), {}).get('supports', {})
+        strand_index = int(np.argmax(prob_))
+        support = line[-1] if isinstance(line[-1], dict) else {line[10]: float(max(prob_))}
+        supports[strand_index] = merge_support_probabilities(
+            supports.get(strand_index, {}), support)
+        preSVs[key][(p1, p2)] = {
+            'prob': (max(prob_), sum(prob_)), 'record': line, 'supports': supports}
 
     SVs = []
     for chrom in preSVs:
@@ -208,21 +340,29 @@ def cluster_SVs(sv_list, r=15000):
         if len(pos) >= 2:
             pool = set()
             _, labels = dbscan(pos, eps=r, min_samples=2)
+            cluster_supports = {}
+            for p, label in zip(sort_list, labels):
+                if label == -1:
+                    continue
+                supports = cluster_supports.setdefault(label, {})
+                for strand_index, support in by_sv[p[1]]['supports'].items():
+                    supports[strand_index] = merge_support_probabilities(
+                        supports.get(strand_index, {}), support)
             for i, p in enumerate(sort_list):
                 if p[1] in pool:
                     continue
                 c = labels[i]
                 if c==-1:
                     pool.add(p[1])
-                    SVs.append(by_sv[p[1]]['record'])
+                    SVs.append(supported_record(by_sv[p[1]], by_sv[p[1]]['supports']))
                 else:
-                    SVs.append(by_sv[p[1]]['record'])
+                    SVs.append(supported_record(by_sv[p[1]], cluster_supports[c]))
                     sub = pos[labels==c]
                     for q in sub:
                         pool.add(tuple(q))
         else:
             for key in by_sv:
-                SVs.append(by_sv[key]['record'])
+                SVs.append(supported_record(by_sv[key], by_sv[key]['supports']))
     
     return SVs
 
@@ -405,8 +545,10 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
                         # This avoids replacing a stable coarse-resolution confidence
                         # with a noisier fine-resolution probability.
                         info[7] = qr
-                        # the first part of info[-1] is always fcn_score
-                        info[-1] = '{0},{1:.4g}'.format(info[-1].split(',')[0], prob_tmp[best_i][idx])
+                        # info ends with the existing score string, then support metadata.
+                        info[-2] = '{0},{1:.4g}'.format(info[-2].split(',')[0], prob_tmp[best_i][idx])
+                        info[-1] = merge_support_probabilities(
+                            info[-1], {qr: float(prob_tmp[best_i][idx])})
                         nL.append(coords_tmp[best_i] + tuple(info))
                     else:
                         sv_list.append(line_map[k])

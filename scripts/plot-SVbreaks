@@ -95,6 +95,8 @@ def run():
             else:
                 if c1 == c2:
                     M = distance_normaize_core(M, exp, p1//res, p2//res, w)
+                if np.issubdtype(M.dtype, np.integer):
+                    M = M.astype(float)
                 M = image_normalize(M)
                 # plot the heatmap
                 fig = plt.figure(figsize = (1.2, 1.2))
@@ -104,12 +106,17 @@ def run():
                 ymin, ymax = ax.get_ylim()
                 fontsize=5
                 offset = 0.02 * (xmax - xmin)
-                ax.text(xmin, ymin+offset*2, print_coordinate(p2-res*w), va='top', ha='left', fontsize=fontsize)
-                ax.text(xmax, ymin+offset*2, print_coordinate(p2+res*w+res), va='top', ha='right', fontsize=fontsize)
-                ax.text(-offset*2, ymax, print_coordinate(p1-res*w), rotation=90, va='top', ha='right', fontsize=fontsize)
-                ax.text(-offset*2, ymin, print_coordinate(p1+res*w+res), rotation=90, va='bottom', ha='right', fontsize=fontsize)
-                ax.text((xmin+xmax)/2, ymin+7*offset, 'chr'+c2.lstrip('chr'), va='top', ha='center', fontsize=fontsize)
-                ax.text(-8*offset, (ymin+ymax)/2, 'chr'+c1.lstrip('chr'), rotation=90, va='center', ha='right', fontsize=fontsize)
+                start1, end1 = interval1[1:]
+                start2, end2 = interval2[1:]
+                # The fractional Mb part has at most six digits.
+                decimals = max(len(f'{pos % 1000000:06d}'.rstrip('0'))
+                               for pos in (start1, end1, start2, end2))
+                ax.text(xmin, ymin+offset*2, print_coordinate(start2, decimals), va='top', ha='left', fontsize=fontsize)
+                ax.text(xmax, ymin+offset*2, print_coordinate(end2, decimals), va='top', ha='right', fontsize=fontsize)
+                ax.text(-offset*2, ymax, print_coordinate(start1, decimals), rotation=90, va='top', ha='right', fontsize=fontsize)
+                ax.text(-offset*2, ymin, print_coordinate(end1, decimals), rotation=90, va='bottom', ha='right', fontsize=fontsize)
+                ax.text((xmin+xmax)/2, ymin+7*offset, 'chr'+c2.lstrip('chr')+' (Mb)', va='top', ha='center', fontsize=fontsize)
+                ax.text(-8*offset, (ymin+ymax)/2, 'chr'+c1.lstrip('chr')+' (Mb)', rotation=90, va='center', ha='right', fontsize=fontsize)
 
                 # mark SVs positions
                 ax.scatter(w, w, c='none', ec='k', fc='none', marker='o', s=40, alpha=1)
@@ -122,12 +129,9 @@ def run():
                 plt.savefig(args.output_figure_name, dpi=args.dpi, bbox_inches='tight')
                 plt.close()
 
-def print_coordinate(pos):
+def print_coordinate(pos, decimals):
 
-    if pos % 1000000 == 0:
-        return '{0}M'.format(pos//1000000)
-    else:
-        return '{0:.2f}M'.format(pos/1000000)
+    return f'{pos / 1000000:.{decimals}f}'
 
 if __name__ == '__main__':
     run()

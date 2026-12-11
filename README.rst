@@ -1,25 +1,19 @@
 EagleC2
 =======
-Hi-C has emerged as a powerful tool for detecting structural variations (SVs), but its
-sensitivity remains limited—particularly for SVs lacking canonical contact patterns. Here,
-we introduce EagleC2, a next-generation deep-learning framework that integrates an ensemble
-of convolutional neural networks (CNNs) with diverse architectures, trained on over 2.7
-million image patches from 51 cancer Hi-C datasets with matched whole-genome sequencing
-(WGS) data. EagleC2 substantially outperforms its predecessor (EagleC) and other state-of-the-art
-methods, achieving consistently higher precision and recall across diverse validation datasets.
-Notably, it enables the discovery of non-canonical SVs—including complex rearrangements and
-fusions involving extremely small fragments—that are frequently missed by existing tools. In
-individual cancer genomes, EagleC2 detects over a thousand previously unrecognized SVs, the
-majority of which are supported by orthogonal evidence. To support clinical and diagnostic
-applications, EagleC2 also offers a rapid evaluation mode for accurately screening predefined
-SV lists, even at ultra-low coverage (e.g., 1x depth). When applied to single-cell Hi-C data
-from glioblastoma before and after erlotinib treatment, EagleC2 reveals extensive SV heterogeneity
-and dynamic structural changes, including events overlooked by conventional pipelines. These
-findings establish EagleC2 as a powerful and versatile framework for SV discovery, with broad
-applications in genome research, cancer biology, diagnostics, and therapeutic development.
+Chromatin interaction assays are promising approaches for detecting structural variations (SVs),
+but comprehensive identification of SVs from these data remains challenging. Here, we present EagleC2,
+a framework combining a lightweight fully convolutional network and ensemble learning for efficient
+genome-wide SV detection at bin sizes as small as 10 bp. Using EagleC2, we assess how assay choice and
+sequencing depth affect SV detection across resolutions.
 
-.. image:: ./images/framework.png
-        :align: center
+We show that EagleC2 recognizes complex SVs and
+achieves substantially higher precision and recall than existing Hi-C-based methods. Using intact Hi-C data
+from karyotypically normal cells, EagleC2 detects germline SVs involving fragments as short as approximately 100 bp.
+EagleC2 also identifies additional SVs missed by whole-genome sequencing callers, particularly in repetitive regions.
+
+Applied to glioblastoma single-cell Hi-C, EagleC2 reveals SV-defined subpopulations and treatment-associated changes
+in cell composition and extrachromosomal DNA (ecDNA) profiles. Together, EagleC2 provides a general and scalable framework
+for comprehensive SV detection and extends the SV detection capabilities of chromatin interaction assays to subkilobase scales.
 
 Unique features of EagleC2
 ==========================
@@ -27,9 +21,9 @@ Compared with the original EagleC, EagleC2 has the following unique features:
 
 - EagleC2 is able to detect non-canonical SVs, including fine-scale complex rearrangements
   (multiple SVs clustered within a local window) and fusions involving extremely small fragments
-- EagleC2 offers a rapid evaluation mode for accurately screening predefined SV lists,
-  even at ultra-low coverage (e.g., 1x depth)
+- EagleC2 offers a rapid evaluation mode for accurately screening predefined SV lists
 - EagleC2 supports arbitrary resolutions, without requiring model re-training for each resolution
+- EagleC2 enables subkilobase SV detection at Hi-C bin sizes as small as 10 bp
 - EagleC2 enables fast genome-wide SV prediction on large Hi-C datasets without the need for
   distributed computing across multiple nodes
 - EagleC2 supports both CPU and GPU inference
@@ -40,50 +34,55 @@ Navigation
 - `Download pre-trained models`_
 - `Overview of the commands`_
 - `Quick start`_
-- `Visualize local contact patterns around SV breakpoints`_
 - `Post-processing and filtering of SV predictions`_
+- `Visualize local contact patterns around SV breakpoints`_
 - `Evaluation of predefined SVs`_
+- `Single-cell SV scoring`_
 
 Installation
 ============
 EagleC2 and all required dependencies can be installed using `mamba <https://github.com/conda-forge/miniforge>`_
 and `pip <https://pypi.org/project/pip/>`_.
 
-After you have installed *mamba* successfully, you can create a conda environment
-for EagleC2 by executing the following commands (for Linux users)::
+After installing *mamba* on Linux, create a conda environment and install EagleC2.
 
-    $ conda config --add channels defaults
-    $ conda config --add channels bioconda
-    $ conda config --add channels conda-forge
-    $ mamba create -n EagleC2 hdbscan numba statsmodels python=3.11 cooler=0.9 joblib=1.3 numpy=1.26 scikit-learn=1.4 "tensorflow>=2.16"
-    $ mamba activate EagleC2
-    $ pip install eaglec
+.. code-block:: bash
 
-This will intall the core dependencies required to run EagleC2.
+    conda config --add channels defaults
+    conda config --add channels bioconda
+    conda config --add channels conda-forge
+    mamba create -n EagleC2 python=3.11 pip
+    mamba activate EagleC2
+    pip install cooler==0.9 numpy==1.26.4 scipy==1.17 numba==0.64 joblib==1.5 scikit-learn==1.8 tensorflow[and-cuda]==2.17 keras==3.6
+    pip install eaglec
 
-If you also wish to use the visualization module, please install the following
-additional packages (*pyBigWig* is only required if you want to plot signals
-from BigWig files)::
+This will install the core dependencies required to run EagleC2.
 
-    $ mamba install matplotlib pyBigWig
+The visualization module uses *matplotlib*. Add *pyBigWig* to plot signals from
+BigWig files.
 
-If you plan to use the gene fusion annotation module, please install::
+.. code-block:: bash
 
-    $ mamba install pyensembl
+    mamba install matplotlib=3.9 pybigwig=0.3
 
-For macOS users (tested on Apple M-series chips only), you can install EagleC2
-and its dependencies with::
+Install *pyensembl* to use the gene fusion annotation module.
 
-    $ conda config --add channels defaults
-    $ conda config --add channels bioconda
-    $ conda config --add channels conda-forge
-    $ mamba clean --all
-    $ mamba create -n EagleC2gpu python=3.11 hdbscan numba statsmodels joblib=1.3 numpy=1.26 scikit-learn=1.4
-    $ mamba activate EagleC2gpu
-    $ pip install --no-cache-dir cooler==0.9.1
-    $ pip install --no-cache-dir tensorflow==2.16.1 keras==3.3.3
-    $ pip install --no-cache-dir tensorflow-metal==1.1.0
-    $ pip install eaglec
+.. code-block:: bash
+
+    mamba install pyensembl=2.3
+
+On Apple Silicon, use the following commands to install EagleC2 and its dependencies.
+
+.. code-block:: bash
+
+    conda config --add channels defaults
+    conda config --add channels bioconda
+    conda config --add channels conda-forge
+    mamba clean --all
+    mamba create -n EagleC2gpu python=3.11 pip numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
+    mamba activate EagleC2gpu
+    pip install --no-cache-dir numpy==1.26.4 pandas==3.0.6 cooler==0.9.3 tensorflow==2.17.0 keras==3.6.0 tensorflow-metal==1.1.0
+    pip install eaglec
 
 Similarly, if you would like to use the visualization or gene fusion annotation modules
 on macOS, please install *matplotlib*, *pyBigWig*, and *pyensembl* as described above.
@@ -113,23 +112,25 @@ terminal window to view the basic usage of each command.
      matrices. See `cooler <https://github.com/open2c/cooler>`_ for details. If you only have
      .hic files (see `Juicer <https://github.com/aidenlab/juicer>`_), you can convert them
      to .mcool using `hic2cool <https://github.com/4dn-dcic/hic2cool>`_ or `HiClift <https://github.com/XiaoTaoWang/HiCLift>`_.
-  2. Path to the folder containing the pre-trained models.
+  2. Path to the folder containing the pre-trained stage-2 models.
   
   Output:
 
-  The predicted SVs will be written to a .txt file with 13 columns:
+  The predicted SVs will be written to a tab-separated .txt file with 14 columns.
 
   - Breakpoint coordinates (chrom1, pos1, chrom2, pos2)
   - Probability values for each SV type (++, +-, -+, --, ++/--, and +-/-+)
   - The resolution of the contact matrix from which the SV was originally predicted
-  - The finest resolution to which the SV can be refined
-  - The number of bad bins near the SV breakpoints
+  - The fine-mapped resolution of the reported breakpoints
+  - ``info``, containing gap counts, chromosome-boundary flags, and FCN and refinement scores
+  - ``support_probabilities``, containing recorded support scores as comma-separated
+    ``resolution:probability`` pairs
 
 - plot-SVbreaks
 
   Plots a local contact map centered on the provided SV breakpoint coordinates. For
   intra-chromosomal SVs, contact counts will be distance-normalized. All contact matrices will
-  be min-max scaled to the range [0, 1].
+  be min-max scaled to the range [0, 1]. The plotted coordinates are in Mb.
 
   The input breakpoint coordinates should follow the format: "chrom1,pos1,chrom2,pos2".
 
@@ -139,7 +140,7 @@ terminal window to view the basic usage of each command.
 
 - filterSV
 
-  Filters the predicted SVs based on probability values.
+  Filters the predicted SVs based on support probabilities across resolutions and other criteria.
 
 - evaluateSV
 
@@ -172,9 +173,11 @@ commands below are expected to be executed in a terminal window.
 
 1. Unzip the pre-trained models
 -------------------------------
-Place the downloaded pre-trained models in your working directory and unzip the archive::
+Place the downloaded pre-trained models in your working directory and unzip the archive.
 
-    $ unzip EagleC2-models.zip
+.. code-block:: bash
+
+    unzip EagleC2-models.zip
 
 2. Download the test dataset
 -----------------------------
@@ -186,55 +189,63 @@ same directory as the pre-trained models.
 
 3. Run the SV prediction command
 --------------------------------
-Execute the following command to perform SV prediction on this Hi-C dataset::
+Run *predictSV* on the test Hi-C dataset.
 
-    $ predictSV --mcool FY1199.used_for_SVpredict.mcool --resolutions 25000,50000,100000 \
-                --high-res 25000 --prob-cutoff-1 0.5 --prob-cutoff-2 0.5 -O FY1199_EagleC2 \
-                -g hg38 --balance-type ICE -p 8 --intra-extend-size 1,1,1 --inter-extend-size 1,1,1
+.. code-block:: bash
 
-For view a full description of each parameter, run::
+    predictSV --mcool FY1199.used_for_SVpredict.mcool --model-path EagleC2-models \
+              --scan-resolutions 50000,100000 --refine-resolutions 25000,50000,100000 \
+              --chroms 4 11 22 --balance-type ICE -g hg38 -p 8 \
+              -O FY1199_EagleC2_chr4_chr11_chr22
 
-    $ predictSV -h
+Use the help option to see a description of each parameter.
+
+.. code-block:: bash
+
+    predictSV -h
 
 What happens when you run the above command
 -------------------------------------------
-This command performs genome-wide SV prediction on ICE-normalized contact matrices
-at 50 kb and 100 kb resolutions (as specified by ``--resolutions``, excluding those
-listed in ``--high-res``). To accelerate computation, pixels with significantly
-elevated contact counts are identified and extended by 1 bin on both ends (controlled
-by ``--intra-extend-size`` and ``--inter-extend-size``; the values specified for these
-parameters correspond to each resolution listed in ``--resolutions``) to cover potential
-SV breakpoints.
+This command performs SV prediction on ICE-normalized contact matrices for chromosomes
+4, 11, and 22, including their intra- and inter-chromosomal interactions. It scans at
+50 kb and 100 kb, as specified by ``--scan-resolutions``. A stage-1 FCN selects
+candidate loci using ``--candidate-cutoff`` (default 0.25), and the stage-2 ensemble
+classifies them using ``--sv-cutoff`` (default 0.2).
 
-SV predicted at coarser resolutions are progressively refined at higher resolutions.
-For example, an SV initially predicted at 100 kb (with a probability cutoff of 0.5,
-set by ``--prob-cutoff-1``) will be refined at 50 kb. If the probability at 50 kb exceeds
-the second cutoff (set by ``--prob-cutoff-2``), the SV will be further refined at 25 kb.
-Otherwise, the 50 kb coordinates are reported as final.
+After redundant predictions across resolutions are removed, coarser SV calls can be
+progressively refined at finer resolutions using ``--sv-cutoff``. In this example, a
+100 kb call can be refined at 50 kb and then at 25 kb. The 25 kb matrix is used for
+refinement. The ``--refine-resolutions`` list must include all scanning resolutions.
 
-SV predictions across all resolutions are merged in a non-redundant manner. For resolutions
-specified in ``--high-res``, the program performs refinement only—not genome-wide scanning.
-
-Computation is parallelized using 8 CPU cores (set via ``-p 8``). If a GPU is available and
+Preprocessing uses up to 8 CPU processes by default (set via ``-p``). If a GPU is available and
 the ``--cpu`` flag is not set, model inference will run on the GPU.
 
 Output interpretation
 ---------------------
-After ~5 minutes (depending on your machine), you will find the predicted SVs in a .txt file
-named "FY1199_EagleC2.SV_calls.txt" in your working directory::
+After approximately 3 minutes (depending on your machine), the predicted SVs are
+written to "FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt" in your working directory.
+This run reported 4 SVs. View the output with ``cat``.
 
-    $ cat FY1199_EagleC2.SV_calls.txt
+.. code-block:: bash
 
-    chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	gap info
-    chr4	52200000	chr4	64400000	0.6095	1.42e-06	1.96e-06	7.996e-09	3.169e-08	9.618e-09	100000	100000	0,0
-    chr11	116800000	chr22	20300000	2.495e-11	1.013e-06	5.552e-07	7.897e-11	2.943e-12	1	50000	25000	0,0
+    cat FY1199_EagleC2_chr4_chr11_chr22.SV_calls.txt
 
-The known balanced translocation is successfully detected. The final breakpoint
-coordinates (chr11:116800000;chr22:20300000) are reported at 25 kb resolution (see
-the "fine-mapped resolution" column), while the SV was initially predicted at 50 kb
-(see the "original resolution" column). The last column, "gap info", indicates that
-there are no problematic bins in reference genome (hg38, as specified by the parameter
-``-g``) near either breakpoint (0,0).
+Two records from the output are shown below.
+
+.. code-block:: text
+
+    chrom1	pos1	chrom2	pos2	++	+-	-+	--	++/--	+-/-+	original resolution	fine-mapped resolution	info	support_probabilities
+    chr4	52200000	chr4	64400000	0.5005	2.282e-08	2.651e-08	5.534e-12	1.031e-09	4.563e-11	100000	100000	0,0,0,0,0.692,	100000:0.5004878
+    chr11	116800000	chr22	20300000	2.652e-23	8.813e-16	1.843e-10	3.581e-23	1.745e-24	1	100000	25000	0,0,0,0,0.7402,0.9953	100000:1,50000:1,25000:0.995336
+
+The ``original resolution`` column gives the resolution at which an SV was initially
+predicted. The ``fine-mapped resolution`` column gives the resolution of the reported
+breakpoint coordinates. The ``support_probabilities`` column lists the recorded
+support scores at different resolutions.
+
+The known balanced translocation between chromosomes 11 and 22 has an original
+resolution of 100 kb and a fine-mapped resolution of 25 kb, with recorded support
+at 100 kb, 50 kb, and 25 kb. Both calls shown above are visualized below.
 
 .. note::
     Valid Options for the ``--balance-type`` parameter are "ICE", "CNV" and "Raw".
@@ -256,86 +267,116 @@ there are no problematic bins in reference genome (hg38, as specified by the par
     within your working directory. You may remove this folder after the process completes to
     free up disk space.
 
-Prediction command used in the paper
-------------------------------------
-For the BT-474 Hi-C dataset in Figure 2, we used the following command
-(for HCC1954 and MCF7, the same parameters were used with different .mcool
-inputs)::
+Prediction commands used in the paper
+-------------------------------------
+For the BT-474 MboI Hi-C dataset, we used the following command with CNV-corrected
+contact matrices. The same parameters were used for HCC1954 and MCF7 with their
+respective MboI .mcool inputs and output prefixes.
 
-    $ predictSV --mcool BT474.used_for_SVpredict.mcool --resolutions 5000,10000,50000 \
-                --high-res 2000 -O BT474_EagleC2 -g hg38 --balance-type CNV \
-                -p 8 --intra-extend-size 2,2,1 --inter-extend-size 1,1,1
+.. code-block:: bash
 
-For the HCC1954 Arima Hi-C dataset in Figure 3, we used the following command
-(we also ran with ``--balance-type Raw`` and ``--balance-type CNV``, keeping all
-other parameters unchanged)::
+    predictSV --mcool BT474_MboI.mcool -O BT474_CNV_allres \
+              --scan-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type CNV -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
 
-  $ predictSV --mcool HCC1954-Arima-allReps-filtered.mcool --resolutions 1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
-            --high-res 500 -O HCC1954-Arima -g hg38 --balance-type ICE \
-            -p 8 --entropy-cutoff 0.98 --intra-extend-size 3,3,3,2,2,2,1,1,1,1 \
-            --inter-extend-size 2,2,2,1,1,1,1,1,1,1
+We used ICE-normalized contact matrices for the HCC1954 Arima Hi-C dataset.
 
-For the single-cell Hi-C datasets in Figure 6, we used the following command
-to predict SVs from pseudo-bulk contact matrices (we also ran with ``--balance-type Raw``,
-keeping all other parameters unchanged)::
+.. code-block:: bash
 
-    $ predictSV --mcool GBM39-pseudo-bulk.mcool --resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
-            --high-res 500 -O GBM39-pseudo-bulk -g hg38 --balance-type ICE \
-            -p 8 --entropy-cutoff 0.98 --intra-extend-size 3,2,2,2,1,1,1,1 \
-            --inter-extend-size 2,1,1,1,1,1,1,1
+    predictSV --mcool HCC1954-Arima-allReps-filtered.mcool -O HCC1954-Arima-allReps-filtered_ICE \
+              --scan-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 24
+
+We used ICE-normalized contact matrices for the GM12878 intact Hi-C dataset.
+
+.. code-block:: bash
+
+    predictSV --mcool GM12878-intactHiC.mcool -O GM12878-intactHiC_ICE \
+              --scan-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 10,20,50,100,200,500,1000,2000,5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 12
+
+For the GBM39 single-cell Hi-C dataset, we predicted SVs from ICE-normalized
+pseudo-bulk contact matrices.
+
+.. code-block:: bash
+
+    predictSV --mcool GBM39-pseudo-bulk.mcool -O GBM39-pseudo-bulk \
+              --scan-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --refine-resolutions 5000,10000,25000,50000,100000,250000,500000,1000000 \
+              --balance-type ICE -g hg38 --candidate-cutoff 0.25 --sv-cutoff 0.15 -p 8
+
+Post-processing and filtering of SV predictions
+===============================================
+To filter the results further, use *filterSV*. This command takes the .txt file
+generated by *predictSV*, including the ``support_probabilities`` column, and outputs
+a .txt file in the same format containing the SVs that pass the filtering criteria.
+
+Download the `Figure 4 example SV calls
+<manuscript_analysis/Figure4/data/inputs/HCC1954-Arima-allReps-filtered_ICE.SV_calls.txt>`_
+to your working directory.
+
+.. code-block:: bash
+
+    filterSV -i HCC1954-Arima-allReps-filtered_ICE.SV_calls.txt \
+        -o HCC1954-Arima-allReps-filtered_ICE.SV_calls.filtered.txt \
+        --high-res 1000 --high-res-cutoff 0.5 \
+        --low-res-cutoff 0.5 --low-res-min-support 3 \
+        --min-span-length 5000
+
+In this example:
+
+- SVs fine-mapped at 1 kb or finer require at least one support at 1 kb or finer
+  with a probability of at least 0.5.
+- SVs fine-mapped at coarser resolutions require at least three distinct
+  support resolutions, each with a probability of at least 0.5.
+- Intra-chromosomal SVs must span more than 5 kb between their breakpoints.
+
+The default gap and chromosome-boundary filters also apply. This example retains
+1,029 of the 6,198 input SVs.
+
+Without ``--high-res``, the high-resolution threshold defaults to 5 kb. Both
+probability cutoffs default to 0.5, and ``--low-res-min-support`` defaults to 3.
+The span filter is disabled unless specified. By default, ``--max-gap`` is 2,
+and SVs flagged near a chromosome boundary are excluded unless
+``--keep-boundary-svs`` is used.
 
 Visualize local contact patterns around SV breakpoints
 ======================================================
 To assess the quality of predicted SVs, you can visualize the local contact
 patterns around the breakpoints using the *plot-SVbreaks* command.
+Specify the output filename with ``-O``.
 
 For example, the following command plots the contact map centered on the breakpoints
-of the balanced translocation detected in the previous step (see panel a)::
+of the known balanced translocation in FY1199 at 25 kb resolution (see panel a).
 
-    $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
-                    --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
-                    --window-width 15 -O chr11,116800000,chr22,20300000.25kb.png --dpi 800
+.. code-block:: bash
 
-Similarly, this command visualizes the contact patterns around the breakpoints of another  
-intra-chromosomal SV detected earlier (see panel b)::
+    plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/25000 \
+                  --balance-type ICE --breakpoint-coords chr11,116800000,chr22,20300000 \
+                  --window-width 15 -O chr11_116800000_chr22_20300000.25kb.png --dpi 800
 
-    $ plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
-                    --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
-                    --window-width 15 -O chr4,52200000,chr4,64400000.100kb.png --max-value 1 --dpi 800
+Similarly, this command visualizes the contact patterns around the breakpoints of an
+example intra-chromosomal SV in FY1199 at 100 kb resolution (see panel b).
 
-As shown in the figures, the balanced translocation exhibits a clear butterfly-shaped
-contact pattern, consistent with the highest predicted probability for the "+-/-+" SV
-type (1). In contrast, the intra-chromosomal SV displays a strong interaction block
-in the upper-left quadrant, consistent with the highest predicted probability for the "++"
-SV type (0.6095) at the breakpoints.
+.. code-block:: bash
+
+    plot-SVbreaks --cool-uri FY1199.used_for_SVpredict.mcool::resolutions/100000 \
+                  --balance-type ICE --breakpoint-coords chr4,52200000,chr4,64400000 \
+                  --window-width 15 -O chr4_52200000_chr4_64400000.100kb.png --max-value 1 --dpi 800
+
+Both maps show 31 x 31 bins. The chromosome labels show the unit (Mb), and the
+numbers at the edges give the exact coordinates of each plotted window.
+
+The balanced translocation exhibits a clear butterfly-shaped contact pattern, consistent
+with the "+-/-+" SV type. The intra-chromosomal SV displays a strong interaction block
+in the upper-left quadrant, consistent with the "++" SV type.
 
 .. image:: ./images/SVbreaks.png
         :align: center
         :scale: 30%
-
-Post-processing and filtering of SV predictions
-===============================================
-As mentioned eariler, by default, *predictSV* outputs all predicted SVs with a maximum
-probability score greater than 0.5. However, you may want to filter the results further
-to reduce the number of false positives. To this end, the *filterSV* command can be used.
-This command takes as input a .txt file generated by the *predictSV* command and outputs
-a .txt file in the same format, containing only SVs that pass the specified filtering criteria.
-
-In figure 2, we applied the following command to filter SVs::
-
-    $ filterSV -i BT474_EagleC2_new.SV_calls.txt -o BT474_EagleC2_new.SV_calls.filtered.txt \
-               --res-cutoffs 0.5,0.65 --res-list 5000,10000
-
-The key parameters here are ``--res-cutoffs`` and ``--res-list``. The former specifies the
-probability cutoffs for filtering SVs at different resolutions, while the latter specifies
-the corresponding resolutions.
-
-In this case, we set a cutoff of 0.5 for 5 kb resolution and 0.65 for 10 kb resolution.
-For each line in the input file, the program checks the finest resolution at which the
-SV was refined. If the resolution is not listed in ``--res-list``, the SV will be filtered out.
-Otherwise, it will check whether the associated probability score meets the cutoff specified
-in ``--res-cutoffs`` for that resolution. If the score is below the cutoff, the SV will also be
-excluded.
 
 Evaluation of predefined SVs
 ============================
@@ -345,31 +386,41 @@ and a .txt file with breakpoint coordinates, and outputs a .txt file containing 
 results.
 
 To demonstrate its usage, download the example SV file (`HCC1954-SVs.txt <https://www.jianguoyun.com/p/DfffNUkQh9qdDBiv-oIGIAA>`_, which contains a
-subset of SVs identified from WGS in HCC1954 cells) and the HCC1954 Arima Hi-C `.mcool <https://www.jianguoyun.com/p/DflNa78Qh9qdDBjz-YIGIAA>`_ file::
+subset of SVs identified from WGS in HCC1954 cells) and the HCC1954 Arima Hi-C `.mcool <https://www.jianguoyun.com/p/DflNa78Qh9qdDBjz-YIGIAA>`_ file.
 
-  $ head HCC1954-SVs.txt
+.. code-block:: bash
 
-  chr2	131643352	chr7	44807635
-  chr21	41391239	chr8	120011960
-  chr16	34171022	chr20	30928661
-  chr22	32887577	chr5	116559449
-  chr5	118443982	chr8	109240006
+    head HCC1954-SVs.txt
+
+.. code-block:: text
+
+    chr2	131643352	chr7	44807635
+    chr21	41391239	chr8	120011960
+    chr16	34171022	chr20	30928661
+    chr22	32887577	chr5	116559449
+    chr5	118443982	chr8	109240006
 
 The input SV file should contain breakpoint coordinates: chrom1, pos1, chrom2, and pos2 in the first
 four columns, separated by tabs or spaces. The file may include additional columns, but they will be
 ignored during evaluation. 
 
-Then run the following command::
+Run *evaluateSV* with the downloaded files.
 
-  $ evaluateSV -i HCC1954-SVs.txt -m HCC1954-Arima-allReps-filtered.mcool -O HCC1954-SVs.EagleC2 \
+.. code-block:: bash
+
+    evaluateSV -i HCC1954-SVs.txt -m HCC1954-Arima-allReps-filtered.mcool -O HCC1954-SVs.EagleC2 \
                --model-path EagleC2-models --resolutions 5000,10000,50000 --balance-type Raw
 
 This command evaluates the SVs using raw contact signals at 5 kb, 10 kb, and 50 kb resolutions.
 
 After a few minutes, the results will be written to a .txt file named "HCC1954-SVs.EagleC2.txt" in
-your working directory::
+your working directory. Preview the results with ``head``.
 
-  $ head -5 HCC1954-SVs.EagleC2.txt
+.. code-block:: bash
+
+    head -5 HCC1954-SVs.EagleC2.txt
+
+.. code-block:: text
 
     chrom1	pos1	chrom2	pos2	strand	probability	resolution
     chr2	131643352	chr7	44807635	++/--	2.068e-08	50000
@@ -385,6 +436,36 @@ information is reported:
 - Corresponding probability score
 - Resolution at which the SV was evaluated
 
-Note: If there are no Hi-C signals within a 15x15 window centered on an SV at a given resolution,
-the SV will not be reported at that resolution. For resolutions with sufficient signal, the program
-performs no filtering—so the output may include SVs with very low probability scores.
+At each resolution, *evaluateSV* scores 31 x 31 bin windows and searches within 3 bins
+of each input breakpoint by default (controlled by ``--search-buffer``). An SV is
+reported at a resolution when a valid window is available. The output may include SVs
+with very low probability scores.
+
+Single-cell SV scoring
+======================
+
+The `scoring script <manuscript_analysis/score-SV-singlecell.py>`_ scores
+candidate SVs across single-cell Hi-C matrices.
+
+Save the `SV list <manuscript_analysis/Figure6/data/inputs/prediction_union.txt>`_
+as ``prediction_union.txt`` in the repository root. It is a headerless TSV with
+columns ``chrom1 chrom2 pos1 pos2``.
+
+The ``.mcool`` archive link is pending. Place the LC499 files directly in
+``single_cell_mcools/LC499/``, one file per cell. Each file must contain the
+requested resolutions.
+
+.. code-block:: bash
+
+    python manuscript_analysis/score-SV-singlecell.py \
+        --mcool-dir single_cell_mcools/LC499 \
+        --sv-list prediction_union.txt \
+        --intra-res 100000 --inter-res 250000 \
+        --output scores/contact_LC499_100000.csv
+
+The CSV has one row per cell, with the cell ID followed by SV scores.
+If either resolution list has multiple bin sizes, each score column ends
+in ``@<bp>``, such as ``@250000``.
+
+See the `LC499 example output
+<manuscript_analysis/Figure6/data/inputs/contact_LC499_100000.csv.gz>`_.

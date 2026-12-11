@@ -6,6 +6,14 @@ from numba import njit
 
 log = logging.getLogger(__name__)
 
+def merge_support_probabilities(*supports):
+    """Copy recorded positive evidence, keeping the maximum at each resolution."""
+    merged = {}
+    for support in supports:
+        for resolution, probability in support.items():
+            merged[resolution] = max(merged.get(resolution, probability), probability)
+    return merged
+
 def find_matched_resolution(expected_values, res):
 
     res_list = list(expected_values.keys())
@@ -22,8 +30,13 @@ def dict2list(D, res):
             for p1, p2 in D[sv][(c1, c2)]:
                 value = D[sv][(c1, c2)][(p1, p2)]
                 prob = value[0]
-                extras = tuple(value[1:])
-                line = (c1, p1*res, c2, p2*res) + tuple(prob) + (res, res) + extras
+                extras = list(value[1:])
+                if extras and isinstance(extras[-1], dict):
+                    extras[-1] = extras[-1].copy()
+                else:
+                    # Also accept previously saved predictions without support metadata.
+                    extras.append({res: float(np.max(prob))})
+                line = (c1, p1*res, c2, p2*res) + tuple(prob) + (res, res) + tuple(extras)
                 L.append(line)
     
     return L
@@ -38,7 +51,9 @@ def list2dict(L, res):
         p1 = p1 // res
         p2 = p2 // res
         prob = np.array([prob1, prob2, prob3, prob4, prob5, prob6])
-        rest = line[12:]
+        rest = list(line[12:])
+        if rest and isinstance(rest[-1], dict):
+            rest[-1] = rest[-1].copy()
 
         maxi = prob.argmax()
         sv = SV_labels[maxi]
@@ -74,12 +89,21 @@ def get_queue(cache_folder, maxn=100000, pattern='collect*.pkl'):
 
 def get_valid_cols(clr, c, balance):
 
+    lo, hi = clr.extent(c)
     if balance:
-        weights = clr.bins().fetch(c)[balance].values
+        # 只读取当前染色体的权重列，不读取整张 bins 表。
+        name = balance if isinstance(balance, str) else 'weight'
+        with clr.open('r') as f:
+            weights = f['bins'][name][lo:hi]
         valid_cols = np.isfinite(weights) & (weights > 0)
     else:
-        M = clr.matrix(balance=False, sparse=True).fetch(c).tocsr()
-        marg = np.array(M.sum(axis=0)).ravel()
+        # 原来的 marg = M.sum(axis=0)，改为分块累加；筛选公式保持原样。
+        with clr.open('r') as f:
+            dtype = np.zeros(0, dtype=f['pixels/count'].dtype).sum().dtype
+            symmetric = f.attrs.get('storage-mode', 'symmetric-upper') == 'symmetric-upper'
+        marg = np.zeros(hi-lo, dtype=dtype)
+        for bin1, bin2, count in _iter_chrom_pixels(clr, c):
+            _accumulate_marginals(bin1, bin2, count, marg, symmetric)
         logNzMarg = np.log(marg[marg>0])
         med_logNzMarg = np.median(logNzMarg)
         dev_logNzMarg = cooler.util.mad(logNzMarg)
@@ -91,21 +115,39 @@ def get_valid_cols(clr, c, balance):
 
 def calculate_expected_core(clr, c, balance, max_dis):
 
-    M = clr.matrix(balance=balance, sparse=True).fetch(c).tocsr()
     valid_cols = get_valid_cols(clr, c, balance)
-    n = M.shape[0]
-
-    expected = {}
+    lo, hi = clr.extent(c)
+    n = hi - lo
     maxdis = min(n-1, max_dis)
+    if maxdis < 0:
+        return c, {}
+
+    # 分子：每条对角线的 count 总和。只保留当前 pixel 块和累计值。
+    weights = np.empty(0)
+    if balance:
+        name = balance if isinstance(balance, str) else 'weight'
+        with clr.open('r') as f:
+            weights = f['bins'][name][lo:hi]
+        # 与 Cooler.matrix 对这些权重列的解释一致。
+        if name in ['KR', 'VC', 'VC_SQRT']:
+            with np.errstate(divide='ignore', invalid='ignore'):
+                weights = 1 / weights
+    diag_sums = np.zeros(maxdis+1)
+    if np.any(valid_cols):
+        for bin1, bin2, count in _iter_chrom_pixels(clr, c):
+            _accumulate_diagonals(bin1, bin2, count, valid_cols, weights, diag_sums)
+
+    # 分母：保留原来的逐对角线 valid 逻辑，包括 count 为零的有效位置。
+    expected = {}
     for i in range(maxdis+1):
         if i == 0:
             valid = valid_cols
         else:
             valid = valid_cols[:-i] * valid_cols[i:]
 
-        diag = M.diagonal(i)[valid]
-        if diag.size > 0:
-            expected[i] = [diag.sum(), diag.size]
+        n_pixel = np.count_nonzero(valid)  # 等于原来的 diag.size
+        if n_pixel > 0:
+            expected[i] = [diag_sums[i], n_pixel]
     
     return c, expected
 
@@ -161,6 +203,47 @@ def calculate_expected(clr, chroms, balance, max_dis, nproc=4,
         exp_bychrom[c] = IR.predict(list(d))
         
     return exp_bychrom
+
+
+def _iter_chrom_pixels(clr, c, chunksize=1000000):
+    """分块读取当前染色体的 cis pixels，bin 下标转为染色体内的下标。"""
+    lo, hi = clr.extent(c)
+    with clr.open('r') as f:
+        # 只读取两个起止偏移，避免加载全基因组 bin1_offset 数组。
+        first = int(f['indexes/bin1_offset'][lo])
+        last = int(f['indexes/bin1_offset'][hi])
+        for start in range(first, last, chunksize):
+            stop = min(start + chunksize, last)
+            bin1 = f['pixels/bin1_id'][start:stop] - lo
+            bin2 = f['pixels/bin2_id'][start:stop] - lo
+            count = f['pixels/count'][start:stop]
+            cis = (bin2 >= 0) & (bin2 < hi-lo)
+            yield bin1[cis], bin2[cis], count[cis]
+
+
+@njit(cache=True)
+def _accumulate_marginals(bin1, bin2, count, marg, symmetric):
+    """逐条累加，得到与完整矩阵 M.sum(axis=0) 相同的 marg。"""
+    for k in range(len(count)):
+        i, j = bin1[k], bin2[k]
+        marg[j] += count[k]
+        # symmetric-upper 只存上三角；非对角元素还要贡献给另一端。
+        if symmetric and i != j:
+            marg[i] += count[k]
+
+
+@njit(cache=True)
+def _accumulate_diagonals(bin1, bin2, count, valid_cols, weights, diag_sums):
+    """逐条累加到 j-i 对应的对角线；weights 为空表示 Raw。"""
+    for k in range(len(count)):
+        i, j = bin1[k], bin2[k]
+        d = j - i
+        if 0 <= d < len(diag_sums) and valid_cols[i] and valid_cols[j]:
+            if weights.size:
+                diag_sums[d] += weights[i] * weights[j] * count[k]
+            else:
+                diag_sums[d] += count[k]
+
 
 def load_gap(clr, chroms, ref_genome='hg38', balance='weight'):
 

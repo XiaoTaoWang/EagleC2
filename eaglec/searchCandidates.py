@@ -6,6 +6,9 @@ import scipy.sparse as sp
 from numba import njit
 from collections import defaultdict
 from eaglec.utilities import image_normalize
+from .cis_reader import read_cis_matrix
+from .trans_reader import read_trans_matrix
+from .tile_ops import csr_dense_block, distance_normalize_dense
 
 log = logging.getLogger(__name__)
 
@@ -270,23 +273,10 @@ def distance_normalize_block(block_dense, exp, R0, C0):
 
     Returns: distance-normalized block (h,w) float32
     """
-    h, w = block_dense.shape
-
-    # absolute row/col indices
-    rows = (R0 + np.arange(h))[:, None]          # (h,1)
-    cols = (C0 + np.arange(w))[None, :]          # (1,w)
-
-    D = np.abs(rows - cols).astype(np.int32)     # (h,w)
-    D = np.minimum(D, exp.size - 1)
-    
-    denom = exp[D]  # (h,w)
-    out = np.divide(block_dense, denom, out=block_dense.copy(),
-                    where=(denom != 0)).astype(np.float32, copy=False)
-
-    return out
+    return distance_normalize_dense(block_dense, exp, R0, C0)
 
 
-def block_normalize(block_dense, exp, R0, C0, k=21):
+def block_normalize(block_dense, exp, R0, C0, k=21, tensor_output=False):
     """
     Apply optional cis O/E normalization followed by local min-max normalization.
     """
@@ -295,11 +285,13 @@ def block_normalize(block_dense, exp, R0, C0, k=21):
         block_dense = distance_normalize_block(block_dense, exp, R0, C0)
 
     block_tf = tf.convert_to_tensor(block_dense, dtype=tf.float32)
-    return local_minmax_normalize_2d(block_tf, k=k).numpy()
+    block_norm = local_minmax_normalize_2d(block_tf, k=k)
+    return block_norm if tensor_output else block_norm.numpy()
 
 
 def iter_csr_tiles(M, tile_size=2048, k=21, exp=None,
-                   upper_triangular_only=False, sparse_prefilter=True):
+                   upper_triangular_only=False, sparse_prefilter=True,
+                   tensor_output=False):
     """Traverse halo-extended CSR tiles and normalize only retained tiles.
 
     With sparse_prefilter=True and k=21, the complete CSR index stream is
@@ -339,26 +331,22 @@ def iter_csr_tiles(M, tile_size=2048, k=21, exp=None,
         pad_left = max(0, halo - c0)
         pad_right = max(0, c1 + halo - n_cols)
 
-        block = M[R0:R1, C0:C1]
-        if block.nnz == 0:
+        block_dense, block_nnz = csr_dense_block(M, R0, R1, C0, C1, sanitize=True)
+        if block_nnz == 0:
             continue
-
-        block_dense = block.toarray().astype(np.float32, copy=False)
-        block_dense = np.nan_to_num(
-            block_dense, nan=0.0, posinf=0.0, neginf=0.0,
-        )
         if block_dense.sum() == 0:
             continue
 
-        block_norm = block_normalize(block_dense, exp, R0, C0, k=k)
+        block_norm = block_normalize(
+            block_dense, exp, R0, C0, k=k, tensor_output=tensor_output,
+        )
 
         if any((pad_top, pad_bottom, pad_left, pad_right)):
-            block_norm = np.pad(
-                block_norm,
-                ((pad_top, pad_bottom), (pad_left, pad_right)),
-                mode="constant",
-                constant_values=0,
-            )
+            padding = ((pad_top, pad_bottom), (pad_left, pad_right))
+            if tensor_output:
+                block_norm = tf.pad(block_norm, padding, mode="CONSTANT")
+            else:
+                block_norm = np.pad(block_norm, padding, mode="constant", constant_values=0)
 
         rr0 = (r0 - R0) + pad_top
         rr1 = rr0 + (r1 - r0)
@@ -383,14 +371,15 @@ def iter_cooler_scan_candidates(cool_path, resolutions, chroms, expected_values,
         # cis
         for chrom in chroms:
             log.info('  Scanning {0} at resolution {1} ...'.format(chrom, res))
-            M = clr.matrix(balance=balance, sparse=True).fetch(chrom).tocsr()
+            M = read_cis_matrix(clr, chrom, balance=balance)
             for r0, r1, c0, c1, block_norm, rr0, rr1, cc0, cc1 in iter_csr_tiles(
                 M,
                 tile_size=tile_size,
                 k=k,
                 exp=expected_values[res][chrom],
                 upper_triangular_only=True,
-                sparse_prefilter=sparse_prefilter
+                sparse_prefilter=sparse_prefilter,
+                tensor_output=True,
             ):
                 x2d = tf.convert_to_tensor(block_norm, dtype=tf.float32)
                 p_sv_full = fcn_sv_probability_map(base_fcn, x2d).numpy()
@@ -409,14 +398,15 @@ def iter_cooler_scan_candidates(cool_path, resolutions, chroms, expected_values,
                 chrom1, chrom2 = chroms[i], chroms[j]
                 
                 log.info('  Scanning {0} vs {1} at resolution {2} ...'.format(chrom1, chrom2, res))
-                M = clr.matrix(balance=balance, sparse=True).fetch(chrom1, chrom2).tocsr()
+                M = read_trans_matrix(clr, chrom1, chrom2, balance=balance)
                 for r0, r1, c0, c1, block_norm, rr0, rr1, cc0, cc1 in iter_csr_tiles(
                     M,
                     tile_size=tile_size,
                     k=k,
                     exp=None,
                     upper_triangular_only=False,
-                    sparse_prefilter=sparse_prefilter
+                    sparse_prefilter=sparse_prefilter,
+                    tensor_output=True,
                 ):
                     x2d = tf.convert_to_tensor(block_norm, dtype=tf.float32)
                     p_sv_full = fcn_sv_probability_map(base_fcn, x2d).numpy()
@@ -502,10 +492,11 @@ def collect_candidate_patches(cool_path, candidates, expected_values, out_dir,
         # cache one matrix per chromosome pair to avoid repeated fetch
         for chrom_pair in candidates[res]:
             chrom1, chrom2 = chrom_pair
-            M = clr.matrix(balance=balance, sparse=True).fetch(chrom1, chrom2).tocsr()
             if chrom1 == chrom2:
+                M = read_cis_matrix(clr, chrom1, balance=balance)
                 exp = expected_values[res][chrom1]
             else:
+                M = read_trans_matrix(clr, chrom1, chrom2, balance=balance)
                 exp = None
 
             for abs_i, abs_j, score in candidates[res][chrom_pair]:
@@ -531,6 +522,9 @@ def collect_candidate_patches(cool_path, candidates, expected_values, out_dir,
                     outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))
                     joblib.dump(collect_items, outfil, compress=('xz', 3))
                     collect_items = []
+
+            # Release this CSR before evaluating the next pair's read call.
+            del M
 
     if len(collect_items) > 0:
         outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))

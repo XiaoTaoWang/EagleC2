@@ -1,0 +1,115 @@
+{
+  "filterSV": {
+    "version": "2.3.0",
+    "environment": "tf217py311",
+    "sha256": "66cba3a779e4fb9c7bd58f646603461dcbf2fb6f2ce016a79a87425fa399c136",
+    "arguments": [
+      "--high-res",
+      "200",
+      "--high-res-cutoff",
+      "0.85",
+      "--low-res-cutoff",
+      "0.85",
+      "--low-res-min-support",
+      "2",
+      "--low-res-single-support-cutoff",
+      "0.99999",
+      "--reciprocal-prob-cutoff",
+      "0.8",
+      "--max-gap",
+      "10",
+      "--min-span-bins",
+      "10"
+    ]
+  },
+  "wgs_reference": {
+    "release": "NA12878 high-quality v1.2",
+    "assembly": "GRCh38"
+  },
+  "wgs_read_support": {
+    "min_mapq": 1,
+    "short_read_bams": [
+      "2188-E.GRCh38.merged.sort.bam",
+      "2188.v4.2.4.grc38.bam"
+    ],
+    "long_read_bams": [
+      "NA12878.minimap2.bam",
+      "NA12878.GRCh38.haplotagged.bam",
+      "NA12878-cell-line-revio.GRCh38.haplotagged.bam"
+    ],
+    "insert_calibration_min_mapq": 20,
+    "max_normal_insert_bp": {
+      "2188-E.GRCh38.merged.sort.bam": 726,
+      "2188.v4.2.4.grc38.bam": 571
+    },
+    "count_policy": {
+      "breakpoint_order": "Lexicographic chromosome order; ascending coordinate for intra, as in Figure 4",
+      "strand_order": "Swap +- and -+ when endpoints swap; keep ++, -- and mixed classes invariant",
+      "window": "min(res_finemapped, 0.2 * span) for intra; res_finemapped for inter",
+      "min_anchor_mapq": 1,
+      "skip_unmapped": true,
+      "skip_secondary": true,
+      "supplementary_allowed": true,
+      "coordinate_library_deduplication": false,
+      "short_evidence": "One-direction mate-start matching, with orientation and insert-size checks for intra calls, plus split-read and CIGAR deletion evidence.",
+      "short_filters": "Require 1 <= MAPQ < 255 for alignments and available mate quality. Filter duplicate and QC-failed records.",
+      "long_evidence": "Bidirectional SA start/end matching with 0-based coordinates. CIGAR indel evidence requires min_sv_size=30 and min_anchor=50.",
+      "long_filters": "Mapped non-secondary local alignments with MAPQ >= 1.",
+      "count_unit": "Within each BAM, (RG, QNAME) for short fragments and QNAME for long reads",
+      "aggregation": "Sum the active per-BAM counts within short/long groups, then across both groups",
+      "supported_min_reads": 2,
+      "cumulative_threshold": "Strictly greater than k; k = 10..0"
+    }
+  },
+  "repeat_annotation": {
+    "name": "hg38 RepeatMasker",
+    "bed_sha256": "9d1dd15dc2f17be3b301d0b752a542b4385e43a3b47d10a3245b8b578799d525",
+    "window": "[breakpoint, breakpoint + fine-mapped resolution), zero-based",
+    "coverage": "Sum of overlap lengths for each repeat class divided by the window width",
+    "resolutions_bp": [
+      10,
+      20,
+      50,
+      100
+    ]
+  },
+  "sha256": {
+    "data/inputs/GM12878-intactHiC_ICE.SV_calls.filtered.txt": "f956dfaea7581e6e2a1c937d01e483c1a46adfec7b6b0789bf434884904da8ad",
+    "data/inputs/GM12878-intactHiC_ICE.SV_calls.txt": "ebba0329930bbc019d10e9811088d3a5e09f54f5a02f5ab486db2316f5282cb5",
+    "data/inputs/NA12878_hq_v1.2.svs.dedup.tsv": "7f02b03b7c8fbe9d39d9dc95234d13e96f02d1852824cbd8f5e5c0072bf41990",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_0_ICE.SV_calls.filtered.txt": "af3546967fb7e5c6ce1f68433f0b9581495aad93ad71f9095baf02207b764ef4",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_0_ICE.SV_calls.txt": "7d3c4b35aa1416b0ce60e0b9b06fcc188cafd576e404ed11488f53f7c54d57f2",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_1_ICE.SV_calls.filtered.txt": "6a80a5b396aabc379f33cf2f993f03428a0c695536152aa8033f7eabe1c613bc",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_1_ICE.SV_calls.txt": "6f509035ae3bad175843162756efc486809544a1a6b0e88114650eeb3a971df5",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_2_ICE.SV_calls.filtered.txt": "a741836cdc925ca0e2b2fcf00019300bc73cbd8e16ef56fa470e78df11767698",
+    "data/inputs/downsampled/GM12878-intactHiC.1000000000_2_ICE.SV_calls.txt": "6c7535283e316e8295507559a1922e2598a77b274a87cd97a7feb80672609239",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_0_ICE.SV_calls.filtered.txt": "0f66021bccf5079ad16216b90bc3f9287eb37c2167c574aae3e8b2907db2c19f",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_0_ICE.SV_calls.txt": "6ff21e66d2ad451efc8a86e290e99e8cd039f7a4f68b40a7d2ab09bfbde3dca5",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_1_ICE.SV_calls.filtered.txt": "acd22395453e41928b65e7bf0199e6181c31637ee33c32b3351e033b36b72717",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_1_ICE.SV_calls.txt": "bd7fdc70664f9737b74a2a5942b681e665bc99996b083a2e5b3cda5cfec59270",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_2_ICE.SV_calls.filtered.txt": "20ffd6bbbafeae7b74fd1f970c98d9be17344325befe6936405b899f00659a9b",
+    "data/inputs/downsampled/GM12878-intactHiC.2000000000_2_ICE.SV_calls.txt": "1ba7ddbd6401920d61690ec877d9ed217fe333d5ba773a5130901f9782997510",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_0_ICE.SV_calls.filtered.txt": "9062085df4c2268aaefac2107af85e33d38bf9794410a414e82b5a8ad78cd285",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_0_ICE.SV_calls.txt": "37e1c51174a26b16d38162291e8c1033c786b5d5e22dfc05a8defbd3dbfd49f1",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_1_ICE.SV_calls.filtered.txt": "32aaeb5938d6442e91c950c768711cb17418fa5055795ed111cebc495f639b13",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_1_ICE.SV_calls.txt": "b4f3a11fed5c2f221ada7787dfae34cc128543f9f0fa022790ce89a027e483b1",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_2_ICE.SV_calls.filtered.txt": "45eb3fefddd7b4f16bc1c517055c5bf186888fa68f57ae34d04cb5aaac00321f",
+    "data/inputs/downsampled/GM12878-intactHiC.500000000_2_ICE.SV_calls.txt": "7048bb18a4132e972f492e21e1faa0cd4e6805ba82fb3daf08d7b50afd858fd7",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_0_ICE.SV_calls.filtered.txt": "9e2884e43d8121a805e42bf999d4836c0e112f7393f27ede369afc6ea58802b9",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_0_ICE.SV_calls.txt": "b885a2dd702ef8e1931c77e37677a9fdfacaedbb9a8bf6860ddac498bee2489d",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_1_ICE.SV_calls.filtered.txt": "04a216f81507f00e1f31fe67e3ffe5058c3d74881fba639efa3ee8cfb0fa64df",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_1_ICE.SV_calls.txt": "edf522af0195d69c298ec0652a8e49821941efd8446f1ce490e92ad67cc14333",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_2_ICE.SV_calls.filtered.txt": "4d8af389f3e0e5ab56a85359c774d08b1c9c6f6f8bab07463d698bab2ca9faa4",
+    "data/inputs/downsampled/GM12878-intactHiC.600000000_2_ICE.SV_calls.txt": "0002fa2fd0e43cd659979ef4011c092247a0030506e76c860d2a707b6599d018",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_0_ICE.SV_calls.filtered.txt": "169843011b8828ca6faaa163eb70f3d972be8b8ebd128484241669aa40e577c6",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_0_ICE.SV_calls.txt": "ed1e28f46125bef8369030def6705824cdce5c6ed58e443cd0761c5eceeb8c76",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_1_ICE.SV_calls.filtered.txt": "0b44e92d0fcac30d8bcbf8487f7e01e78777207053e1618395a50f470eb442f7",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_1_ICE.SV_calls.txt": "e5aab2135c984e656f32190ef2d5f35b6d64341c47e2ea0692f5f3c6128a97dc",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_2_ICE.SV_calls.filtered.txt": "ad0a510ebae5c8784174405cd13e840ecb40e4fa7330cbab79460bbe0dc0e259",
+    "data/inputs/downsampled/GM12878-intactHiC.800000000_2_ICE.SV_calls.txt": "2874403e1d1ae03cd4e353778018b76fb2b80291743b777904a06ee0bab6db1e",
+    "data/inputs/downsampled/prediction_settings.tsv": "9a0076d9f2e351ec55c4a34358d67822265ed8604042b5866080b87d7af1d124",
+    "data/inputs/filter.sh": "b82a143116e374dfc42175169d06fee4430a696902d6e70a3aeac2d45cfcf584",
+    "data/intermediate/repeat_coverage.tsv": "e48f2343ff563a419422c0318be3d97e1c6e1f9b95378c47fb25a0594d9670ee",
+    "data/intermediate/wgs_read_support.tsv": "99e2ee34e7661f36aa8793e81bf935b59c7d1adb762f84d03b51b51eb2e653fb"
+  }
+}

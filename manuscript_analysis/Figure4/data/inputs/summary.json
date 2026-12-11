@@ -1,0 +1,32 @@
+{
+  "prediction": {
+    "path": "data/inputs/HCC1954-Arima-allReps-filtered_ICE.SV_calls.filtered.txt",
+    "sha256": "fb76ab4b5af244878ec964be8a85fa98432b2de9d8d893f077c4b0ef72c3753c",
+    "unfiltered_sha256": "0c41a877a2721eda340c75feb33f48ad22361cd9ece50dba048a205557541f7d",
+    "unfiltered_rows": 6198
+  },
+  "filter": {
+    "environment": "tf217py311",
+    "eaglec_version": "2.3.0",
+    "filterSV_sha256": "66cba3a779e4fb9c7bd58f646603461dcbf2fb6f2ce016a79a87425fa399c136"
+  },
+  "retained_rows": 1029,
+  "hic_only": 388,
+  "read_support_policy": {
+    "active_short_bams": [
+      "PRJDB10898_merged.dedup.bam",
+      "PRJNA1086849_merged.dedup.bam",
+      "PRJNA523380_merged.dedup.bam"
+    ],
+    "active_long_bams": [
+      "PRJDB10898_merged.sorted.bam",
+      "PRJNA1086849_merged.sorted.bam"
+    ],
+    "active_bam_count": 5,
+    "excluded_bams": [
+      "GSM4490690_merged.sorted.bam"
+    ]
+  },
+  "expected_sha256": "f5671ece8a84d92d3ae31e26e5955696b2c053908e6e4d4c3e254366618773c2",
+  "repeat_bed_sha256": "9d1dd15dc2f17be3b301d0b752a542b4385e43a3b47d10a3245b8b578799d525"
+}

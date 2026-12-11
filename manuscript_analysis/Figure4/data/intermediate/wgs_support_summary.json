@@ -1,0 +1,65 @@
+{
+  "source": "bampass.1128",
+  "table_sha256": "46179aa70e32eb502a34fe012830b11a4acb980b044d975508bf477a7d53d5ba",
+  "min_mapq": 1,
+  "n_svs": 388,
+  "bam_pass": 2,
+  "support_sv_counts": {
+    "0": 187,
+    "1": 22,
+    ">=2": 179
+  },
+  "counting_units": {
+    "short": [
+      "RG",
+      "QNAME"
+    ],
+    "long": [
+      "QNAME"
+    ]
+  },
+  "bams": {
+    "PRJDB10898_merged.dedup.bam": {
+      "path": "bakup.data/PRJDB10898_merged.dedup.bam",
+      "size_bytes": 97293187221,
+      "mtime_ns": 1726214433000000000,
+      "platform": "short"
+    },
+    "PRJNA1086849_merged.dedup.bam": {
+      "path": "bakup.data/PRJNA1086849_merged.dedup.bam",
+      "size_bytes": 147458645126,
+      "mtime_ns": 1726227707000000000,
+      "platform": "short"
+    },
+    "PRJNA523380_merged.dedup.bam": {
+      "path": "bakup.data/PRJNA523380_merged.dedup.bam",
+      "size_bytes": 80029092691,
+      "mtime_ns": 1722328944000000000,
+      "platform": "short"
+    },
+    "PRJDB10898_merged.sorted.bam": {
+      "path": "bakup.data/PRJDB10898_merged.sorted.bam",
+      "size_bytes": 157220564065,
+      "mtime_ns": 1722329706000000000,
+      "platform": "long"
+    },
+    "PRJNA1086849_merged.sorted.bam": {
+      "path": "bakup.data/PRJNA1086849_merged.sorted.bam",
+      "size_bytes": 228437050927,
+      "mtime_ns": 1726229408000000000,
+      "platform": "long"
+    }
+  },
+  "original_input_sha256": {
+    "figures.1115/new.unique/data/hic_only.tsv": "a34c4ab0f2c49a69b012463aec321d27937254b2e5e096f59fe7c35c55c10602",
+    "predictions.1103/HCC1954-Arima-allReps-filtered_ICE.stage2.SV_calls.filtered.txt": "0d6b047fc5ede3586e9e1a43443ec3617e491329a5ac97ff9bd3cbd6a0de4814",
+    "predictions.1103/HCC1954-Arima-allReps-filtered_ICE.stage2.SV_calls.txt": "0c41a877a2721eda340c75feb33f48ad22361cd9ece50dba048a205557541f7d"
+  },
+  "original_code_sha256": {
+    "counter_sha256": "ba3286755791705c4c6ad6498d7b8e695b1d88932bb7375baab3c60af06350ff",
+    "short_helpers_sha256": "ed55b4770b4b6ee18f944e998d18da45cae8ce94284874d4ddd3317989614b22",
+    "common_helpers_sha256": "6275fdfb787df7d1627b4e5160a18c8a92609853488922dae40c0246d2bf59db",
+    "evidence_helpers_sha256": "693c90c6588a5c20204577ca17cbb73b3fc79b2e37c52d4dcd18b7325442d6dd"
+  },
+  "insert_size_table_sha256": "85738daaf02ba1b65de3d32c1fc89df5c5ebe50783ef4810a861dbbf676d310c"
+}

@@ -5,7 +5,7 @@
 
 ## Required modules
 
-import argparse, sys, logging, eaglec, os
+import argparse, sys, logging, eaglec, os, glob
 
 currentVersion = eaglec.__version__
 
@@ -70,6 +70,24 @@ def run():
 
     # Parse Arguments
     args, commands = getargs()
+
+    # Fail before expensive preprocessing if stage-2 models are missing.
+    if not os.path.isdir(args.model_path):
+        raise FileNotFoundError(
+            f'Stage-2 model directory does not exist or is not a directory: '
+            f'{os.path.abspath(args.model_path)}. '
+            'Please specify the correct directory with --model-path.'
+        )
+    if not any(
+        os.path.isfile(path)
+        for path in glob.glob(os.path.join(args.model_path, '*.keras'))
+    ):
+        raise FileNotFoundError(
+            f'No .keras model files found in: '
+            f'{os.path.abspath(args.model_path)}. '
+            'Please specify the correct directory with --model-path.'
+        )
+
     # Improve the performance if you don't want to run it
     if commands[0] not in ['-h', '-v', '--help', '--version']:
         ## Root Logger Configuration
@@ -112,6 +130,7 @@ def run():
         argtxt = '\n'.join(arglist)
         logger.info('\n' + argtxt)
 
+        import cooler, time, tempfile, joblib
         import tensorflow as tf
 
         if args.cpu:
@@ -120,7 +139,6 @@ def run():
             logger.info('Running on CPU only.')
             #logger.info('Visible devices: {0}'.format(tf.config.get_visible_devices('GPU')))
 
-        import cooler, time, tempfile, joblib
         from eaglec.utilities import calculate_expected, load_gap
         from eaglec.searchCandidates import collect_candidate_patches, iter_cooler_scan_candidates
         from eaglec.predictCore import load_ensemble_models, load_fcn_model, predict, refine_predictions
@@ -233,10 +251,15 @@ def run():
         logger.info('SV calls written to {0}.SV_calls.txt'.format(args.output_prefix))
         with open('{0}.SV_calls.txt'.format(args.output_prefix), 'w') as out:
             out.write('\t'.join(['chrom1', 'pos1', 'chrom2', 'pos2', '++', '+-', '-+', '--', '++/--', '+-/-+',
-                                 'original resolution', 'fine-mapped resolution', 'info'])+'\n')
+                                 'original resolution', 'fine-mapped resolution', 'info',
+                                 'support_probabilities'])+'\n')
             for line in SVs:
-                c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s = line
-                out.write('{0}\t{1}\t{2}\t{3}\t{4:.4g}\t{5:.4g}\t{6:.4g}\t{7:.4g}\t{8:.4g}\t{9:.4g}\t{10}\t{11}\t{12},{13}\n'.format(c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s))
+                c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s, support = line
+                # Recorded positive evidence only; omitted resolutions were not
+                # recorded as supported, and must not be interpreted as negatives.
+                support_text = ','.join(
+                    f'{res}:{support[res]:.8g}' for res in sorted(support, reverse=True))
+                out.write('{0}\t{1}\t{2}\t{3}\t{4:.4g}\t{5:.4g}\t{6:.4g}\t{7:.4g}\t{8:.4g}\t{9:.4g}\t{10}\t{11}\t{12},{13}\t{14}\n'.format(c1, p1, c2, p2, prob1, prob2, prob3, prob4, prob5, prob6, res1, res2, info_g, info_s, support_text))
 
         logger.info('Done')
 
