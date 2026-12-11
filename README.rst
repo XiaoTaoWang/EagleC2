@@ -37,7 +37,7 @@ Navigation
 - `Post-processing and filtering of SV predictions`_
 - `Visualize local contact patterns around SV breakpoints`_
 - `Evaluation of predefined SVs`_
-- `Single cell score`_
+- `Single-cell SV scoring`_
 
 Installation
 ============
@@ -51,9 +51,9 @@ After installing *mamba* on Linux, create a conda environment and install EagleC
     conda config --add channels defaults
     conda config --add channels bioconda
     conda config --add channels conda-forge
-    mamba create -n EagleC2 python=3.11 pip cooler=0.9 numpy=1.26 scipy=1.17 numba=0.64 joblib=1.5 scikit-learn=1.8
+    mamba create -n EagleC2 python=3.11 pip
     mamba activate EagleC2
-    pip install tensorflow[and-cuda]==2.17.0 keras==3.6.0
+    pip install cooler==0.9 numpy==1.26.4 scipy==1.17 numba==0.64 joblib==1.5 scikit-learn==1.8 tensorflow[and-cuda]==2.17 keras==3.6
     pip install eaglec
 
 This will install the core dependencies required to run EagleC2.
@@ -63,13 +63,13 @@ BigWig files.
 
 .. code-block:: bash
 
-    mamba install matplotlib=3.9 pybigwig=0.3.22
+    mamba install matplotlib=3.9 pybigwig=0.3
 
 Install *pyensembl* to use the gene fusion annotation module.
 
 .. code-block:: bash
 
-    mamba install pyensembl=2.3.13
+    mamba install pyensembl=2.3
 
 On Apple Silicon, use the following commands to install EagleC2 and its dependencies.
 
@@ -441,8 +441,8 @@ of each input breakpoint by default (controlled by ``--search-buffer``). An SV i
 reported at a resolution when a valid window is available. The output may include SVs
 with very low probability scores.
 
-Single cell score
-=================
+Single-cell SV scoring
+======================
 
 The `single-cell scoring script <manuscript_analysis/score-single-cell.py>`_
 scores candidate SVs by dividing observed by expected Hi-C contacts in a window
