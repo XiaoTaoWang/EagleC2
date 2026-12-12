@@ -400,20 +400,29 @@ Run *evaluateSV* with the downloaded files.
 
 This command evaluates the SVs using raw contact signals at 5 kb, 10 kb, and 50 kb resolutions.
 
-After a few minutes, the results will be written to a .txt file named "HCC1954-SVs.EagleC2.txt" in
-your working directory. Preview the results with ``head``.
+After a few minutes, the results are written to ``HCC1954-SVs.EagleC2.txt`` in
+your working directory. Preview the header and the first five records, sorted
+by resolution (finest first) and then by decreasing probability.
 
 .. code-block:: bash
 
-    head -5 HCC1954-SVs.EagleC2.txt
+    (
+        head -n 1 HCC1954-SVs.EagleC2.txt
+        tail -n +2 HCC1954-SVs.EagleC2.txt | \
+            LC_ALL=C sort -k7,7n -k6,6gr -k1,1V -k2,2n -k3,3V -k4,4n
+    ) | sed -n '1,6p'
+
+The five records below show SVs strongly supported by *evaluateSV* at 5 kb.
+Each has a reported probability of 1.
 
 .. code-block:: text
 
-    chrom1	pos1	chrom2	pos2	strand	probability	resolution
-    chr2	131643352	chr7	44807635	++/--	2.068e-08	50000
-    chr2	103773984	chr7	148264670	++	3.948e-07	50000
-    chr2	157420649	chr7	111890623	-+	3.604e-06	50000
-    chr2	33059444	chr7	65078783	++	2.649e-06	50000
+    chrom1  pos1       chrom2  pos2       strand  probability  resolution
+    chr1    25266362   chr1    25333022   +-      1            5000
+    chr1    25268023   chr1    25338597   +-      1            5000
+    chr1    51440907   chr1    51681220   -+      1            5000
+    chr1    143665256  chr8    98890403   -+      1            5000
+    chr1    246588628  chr1    246671824  +-      1            5000
 
 This output file contains 7 columns. For each SV and at each specified resolution, the following
 information is reported:
