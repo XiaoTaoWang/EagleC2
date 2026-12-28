@@ -298,7 +298,7 @@ def iter_csr_tiles(M, tile_size=2048, k=21, exp=None,
     scanned once to identify passing core bounds. CSR submatrices are then
     constructed only for those retained bounds.
     """
-    if not sp.isspmatrix_csr(M):
+    if not (sp.issparse(M) and M.format == "csr"):
         M = M.tocsr()
 
     n_rows, n_cols = M.shape
@@ -443,7 +443,7 @@ def extract_centered_patch_from_matrix(M, center_i, center_j, radius=15, exp=Non
     -------
     out : np.ndarray, shape (2*radius+1, 2*radius+1), dtype float32
     """
-    if not sp.isspmatrix_csr(M):
+    if not (sp.issparse(M) and M.format == "csr"):
         M = M.tocsr()
 
     n_rows, n_cols = M.shape

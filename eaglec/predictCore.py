@@ -50,7 +50,7 @@ def create_logit_model(model_path):
 
 def load_ensemble_models(root_folder):
 
-    model_paths = glob.glob(os.path.join(root_folder, '*.keras'))
+    model_paths = sorted(glob.glob(os.path.join(root_folder, '*.keras')))
     models = []
     for f in model_paths:
         models.append(create_logit_model(f))
@@ -420,7 +420,7 @@ def check_gaps_and_bounds(sv_list, ref_gaps):
     return out
 
 def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gaps,
-                       cache_folder, w=15, baseline_prob=0.2):
+                       cache_folder, w=15, baseline_prob=0.2, batch_size=256):
 
     if not by_res:
       return []
@@ -431,7 +431,7 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
     else:
         sv_list = []
 
-    batch_size = 10000
+    chunk_size = 10000
     for i in range(len(res_queue)):
         tr = res_queue[i]
         if tr == res_ref[-1]:
@@ -503,7 +503,7 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
                     M = image_normalize(M)
                     data.append((M, (c1, x*qr, c2, y*qr), k))
                     count += 1
-                    if len(data) > batch_size:
+                    if len(data) > chunk_size:
                         outfil = os.path.join(cache_folder, 'refine.{0}_{1}_{2}.pkl'.format(tr, qr, count))
                         joblib.dump(data, outfil, compress=('xz', 3))
                         cache_files.append(outfil)

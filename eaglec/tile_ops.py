@@ -59,9 +59,9 @@ def distance_normalize_dense(block_dense, exp, R0, C0):
     # Keep the original NumPy promotion/cast rules outside the float32 fast path.
     max_distance = max(abs(R0-(C0+w-1)), abs(C0-(R0+h-1)))
     if block_dense.dtype != np.float32 or exp.dtype != np.float32 or max_distance > np.iinfo(np.int32).max:
-        rows = (R0+np.arange(h))[:,None]
-        cols = (C0+np.arange(w))[None,:]
-        D = np.minimum(np.abs(rows-cols).astype(np.int32), exp.size-1)
+        rows = (R0 + np.arange(h, dtype=np.int64))[:, None]
+        cols = (C0 + np.arange(w, dtype=np.int64))[None, :]
+        D = np.minimum(np.abs(rows - cols), exp.size - 1)
         denominator = exp[D]
         return np.divide(block_dense, denominator, out=block_dense.copy(),
                          where=denominator != 0).astype(np.float32, copy=False)

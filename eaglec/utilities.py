@@ -72,7 +72,7 @@ def get_queue(cache_folder, maxn=100000, pattern='collect*.pkl'):
     if type(pattern) == list:
         files = pattern
     else:
-        files = glob.glob(os.path.join(cache_folder, pattern))
+        files = sorted(glob.glob(os.path.join(cache_folder, pattern)))
         
     data_collect = []
     for f in files:
@@ -260,9 +260,11 @@ def load_gap(clr, chroms, ref_genome='hg38', balance='weight'):
         for c in chroms:
             valid_bins = get_valid_cols(clr, c, balance)
             valid_idx = np.where(valid_bins)[0]
-            chromlabel = 'chr'+c.lstrip('chr')
+            chromlabel = c if c.startswith('chr') else 'chr' + c
             gaps[c] = np.zeros(len(clr.bins().fetch(c)), dtype=bool)
             if chromlabel in ref_gaps:
+                ref_arr = ref_gaps[chromlabel]
+                ref_len = len(ref_arr)
                 for i in range(len(gaps[c])):
                     if clr.binsize <= 500000:
                         if clr.binsize <= 10000:
@@ -271,7 +273,7 @@ def load_gap(clr, chroms, ref_genome='hg38', balance='weight'):
                             ref_i = i * clr.binsize // 50000
                         else:
                             ref_i = i * clr.binsize // 500000
-                        if ref_gaps[chromlabel][ref_i]:
+                        if ref_i < ref_len and ref_arr[ref_i]:
                             gaps[c][i] = True
 
                 gaps[c][valid_idx] = False
@@ -292,13 +294,14 @@ def distance_normaize_core(sub, exp, x, y, w):
     min_dis = D.min()
     max_dis = D.max()
     
-    exp_sub = np.zeros(sub.shape)
+    out = np.empty(sub.shape, dtype=np.float64)
     for d in range(min_dis, max_dis+1):
+      denom = exp[d]
       xi, yi = np.where(D == d)
       for i, j in zip(xi, yi):
-          exp_sub[i, j] = exp[d]
+          out[i, j] = sub[i, j] if denom == 0 else sub[i, j] / denom
     
-    return sub / exp_sub
+    return out
     
 @njit
 def image_normalize(arr_2d):
