@@ -95,7 +95,7 @@ def predict(cache_folder, models, ref_gaps, prob_cutoff=0.2, batch_size=256):
     passed_count = 0
     for batch_index, data in enumerate(queue, start=1):
         batch_started = time.perf_counter()
-        images = np.r_[[d[0] for d in data]]
+        images = np.stack([d[0] for d in data], axis=0)
         info = [d[1] for d in data]
         prob_mean = predict_with_ensemble_models(images, models, batch_size)
         batch_passed = 0
@@ -338,7 +338,7 @@ def cluster_SVs(sv_list, r=15000):
         sort_list.sort(reverse=True)
         pos = np.r_[[i[1] for i in sort_list]]
         if len(pos) >= 2:
-            pool = set()
+            seen_clusters = set()
             _, labels = dbscan(pos, eps=r, min_samples=2)
             cluster_supports = {}
             for p, label in zip(sort_list, labels):
@@ -349,17 +349,12 @@ def cluster_SVs(sv_list, r=15000):
                     supports[strand_index] = merge_support_probabilities(
                         supports.get(strand_index, {}), support)
             for i, p in enumerate(sort_list):
-                if p[1] in pool:
-                    continue
                 c = labels[i]
-                if c==-1:
-                    pool.add(p[1])
+                if c == -1:
                     SVs.append(supported_record(by_sv[p[1]], by_sv[p[1]]['supports']))
-                else:
+                elif c not in seen_clusters:
+                    seen_clusters.add(c)
                     SVs.append(supported_record(by_sv[p[1]], cluster_supports[c]))
-                    sub = pos[labels==c]
-                    for q in sub:
-                        pool.add(tuple(q))
         else:
             for key in by_sv:
                 SVs.append(supported_record(by_sv[key], by_sv[key]['supports']))
@@ -505,13 +500,13 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
                     count += 1
                     if len(data) > batch_size:
                         outfil = os.path.join(cache_folder, 'refine.{0}_{1}_{2}.pkl'.format(tr, qr, count))
-                        joblib.dump(data, outfil, compress=('xz', 3))
+                        joblib.dump(data, outfil, compress=0)
                         cache_files.append(outfil)
                         data = []
 
             if len(data):
                 outfil = os.path.join(cache_folder, 'refine.{0}_{1}_{2}.pkl'.format(tr, qr, count))
-                joblib.dump(data, outfil, compress=('xz', 3))
+                joblib.dump(data, outfil, compress=0)
                 cache_files.append(outfil)
                 data = []
 
@@ -524,15 +519,16 @@ def refine_predictions(by_res, resolutions, models, mcool, balance, exp, ref_gap
                 for data in queue:
                     coords.extend([d[1] for d in data])
                     keys.extend([d[2] for d in data])
-                    images = np.r_[[d[0] for d in data]]
+                    images = np.stack([d[0] for d in data], axis=0)
                     prob_mean = predict_with_ensemble_models(images, models, batch_size).tolist()
                     probs.extend(prob_mean)
 
-                probs = np.r_[probs]
-                keys = np.r_[keys]
-                seen_keys = set(keys.tolist())
-                for k in seen_keys:
-                    indices = np.where(keys==k)[0]
+                probs = np.asarray(probs)
+                indices_by_key = defaultdict(list)
+                for idx_pos, k in enumerate(keys):
+                    indices_by_key[k].append(idx_pos)
+                seen_keys = set(indices_by_key.keys())
+                for k, indices in indices_by_key.items():
                     coords_tmp = [coords[i_] for i_ in indices]
                     info = info_map[k]
                     idx = np.argmax(info[0:6])

@@ -64,19 +64,16 @@ class intraChrom(object):
         M = self.matrix
         n = M.shape[0]
 
-        # Create the rotation matrix
-        t = np.array([[1,0.5], [-1,0.5]])
-        A = np.dot(np.array([(i[1],i[0]) for i in itertools.product(range(n,-1,-1),range(0,n+1,1))]),t)
+        # Create the rotation grid directly without Python-level itertools.product
+        row_idx = np.arange(n, -1, -1, dtype=np.float64)[:, None]
+        col_idx = np.arange(0, n + 1, 1, dtype=np.float64)[None, :]
+        x = 0.5 * (col_idx + row_idx)
+        y = np.abs(col_idx - row_idx)
 
         if colormap=='traditional':
             cmap = self.cmap
         else:
             cmap = colormap
-        
-        # Plot the Heatmap ...
-        x = A[:,1].reshape(n+1, n+1)
-        y = A[:,0].reshape(n+1, n+1)
-        y[y<0] = -y[y<0]
 
         if vmax is None:
             vmax = np.percentile(M[M.nonzero()], 95)
@@ -225,20 +222,18 @@ class interChrom(object):
         cumsum = np.cumsum(L)
         cumsum = [0] + list(cumsum)
 
-        # construct the genome-wide matrix
+        # construct the genome-wide matrix (fetch each chromosome pair once)
+        mat_selector = self.clr.matrix(balance=correct)
         big = np.zeros((cumsum[-1], cumsum[-1]))
         for i in range(len(chrom_list)):
             c1 = chrom_list[i]
-            M1 = self.clr.matrix(balance=correct).fetch(c1)
+            M1 = mat_selector.fetch(c1)
             big[cumsum[i]:cumsum[i+1], cumsum[i]:cumsum[i+1]] = M1
-            for j in range(len(chrom_list)):
-                if i==j:
-                    continue
+            for j in range(i + 1, len(chrom_list)):
                 c2 = chrom_list[j]
-                M3 = self.clr.matrix(balance=correct).fetch(c1, c2)
-                M4 = self.clr.matrix(balance=correct).fetch(c2, c1)
+                M3 = mat_selector.fetch(c1, c2)
                 big[cumsum[i]:cumsum[i+1], cumsum[j]:cumsum[j+1]] = M3
-                big[cumsum[j]:cumsum[j+1], cumsum[i]:cumsum[i+1]] = M4
+                big[cumsum[j]:cumsum[j+1], cumsum[i]:cumsum[i+1]] = M3.T
 
         big[np.isnan(big)] = 0
         self.matrix = big
@@ -271,19 +266,16 @@ class interChrom(object):
         M = self.matrix
         n = M.shape[0]
 
-        # Create the rotation matrix
-        t = np.array([[1,0.5], [-1,0.5]])
-        A = np.dot(np.array([(i[1],i[0]) for i in itertools.product(range(n,-1,-1),range(0,n+1,1))]),t)
+        # Create the rotation grid directly without Python-level itertools.product
+        row_idx = np.arange(n, -1, -1, dtype=np.float64)[:, None]
+        col_idx = np.arange(0, n + 1, 1, dtype=np.float64)[None, :]
+        x = 0.5 * (col_idx + row_idx)
+        y = np.abs(col_idx - row_idx)
 
         if colormap=='traditional':
             cmap = self.cmap
         else:
             cmap = colormap
-        
-        # Plot the Heatmap ...
-        x = A[:,1].reshape(n+1, n+1)
-        y = A[:,0].reshape(n+1, n+1)
-        y[y<0] = -y[y<0]
 
         if vmax is None:
             vmax = np.percentile(M[M.nonzero()], 95)

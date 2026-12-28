@@ -61,7 +61,7 @@ def collect_images_core(mcool, res, c1, c2, coords, balance, exp, w, cachefolder
             if len(data) > 0:
                 count += len(data)
                 outfil = os.path.join(cachefolder, 'collect_full.{0}_{1}_{2}.{3}.pkl'.format(c1, c2, res, t))
-                joblib.dump(data, outfil, compress=('xz', 3))
+                joblib.dump(data, outfil, compress=0)
     
     # half window, in case the breakpoints are located near the chromosome boundary
     w = w // 2
@@ -104,7 +104,7 @@ def collect_images_core(mcool, res, c1, c2, coords, balance, exp, w, cachefolder
             if len(data) > 0:
                 count += len(data)
                 outfil = os.path.join(cachefolder, 'collect_half.{0}_{1}_{2}.{3}.pkl'.format(c1, c2, res, t))
-                joblib.dump(data, outfil, compress=('xz', 3))
+                joblib.dump(data, outfil, compress=0)
     
     return count
 
