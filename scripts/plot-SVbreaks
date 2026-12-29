@@ -115,8 +115,10 @@ def run():
                 ax.text(xmax, ymin+offset*2, print_coordinate(end2, decimals), va='top', ha='right', fontsize=fontsize)
                 ax.text(-offset*2, ymax, print_coordinate(start1, decimals), rotation=90, va='top', ha='right', fontsize=fontsize)
                 ax.text(-offset*2, ymin, print_coordinate(end1, decimals), rotation=90, va='bottom', ha='right', fontsize=fontsize)
-                ax.text((xmin+xmax)/2, ymin+7*offset, 'chr'+c2.lstrip('chr')+' (Mb)', va='top', ha='center', fontsize=fontsize)
-                ax.text(-8*offset, (ymin+ymax)/2, 'chr'+c1.lstrip('chr')+' (Mb)', rotation=90, va='center', ha='right', fontsize=fontsize)
+                c2_label = c2 if c2.startswith('chr') else 'chr' + c2
+                c1_label = c1 if c1.startswith('chr') else 'chr' + c1
+                ax.text((xmin+xmax)/2, ymin+7*offset, c2_label + ' (Mb)', va='top', ha='center', fontsize=fontsize)
+                ax.text(-8*offset, (ymin+ymax)/2, c1_label + ' (Mb)', rotation=90, va='center', ha='right', fontsize=fontsize)
 
                 # mark SVs positions
                 ax.scatter(w, w, c='none', ec='k', fc='none', marker='o', s=40, alpha=1)

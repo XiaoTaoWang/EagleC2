@@ -71,13 +71,15 @@ def run():
                     c1, p1, c2, p2 = parse[:4]
                     p1, p2 = int(p1), int(p2)
                     # breakpoint 1
-                    genes = db.genes_at_locus(c1.lstrip('chr'), p1-buff, p1+buff)
+                    c1_clean = c1[3:] if c1.startswith('chr') else c1
+                    genes = db.genes_at_locus(c1_clean, p1-buff, p1+buff)
                     gene_set_1 = set()
                     for g in genes:
                         if g.biotype == 'protein_coding':
                             gene_set_1.add(g.gene_name)
                     # breakpoint 2
-                    genes = db.genes_at_locus(c2.lstrip('chr'), p2-buff, p2+buff)
+                    c2_clean = c2[3:] if c2.startswith('chr') else c2
+                    genes = db.genes_at_locus(c2_clean, p2-buff, p2+buff)
                     gene_set_2 = set()
                     for g in genes:
                         if g.biotype == 'protein_coding':

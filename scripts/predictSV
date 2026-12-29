@@ -152,16 +152,16 @@ def run():
 
         clr = cooler.Cooler('{0}::resolutions/{1}'.format(args.mcool, scan_resolutions[0]))
         # read chromosomes
+        requested_chroms = [c[3:] if c.startswith('chr') else c for c in args.chroms]
         chroms = []
         for c in clr.chromnames:
-            chromlabel = c.lstrip('chr')
-            if (not args.chroms) or (chromlabel.isdigit() and '#' in args.chroms) or (chromlabel in args.chroms):
+            chromlabel = c[3:] if c.startswith('chr') else c
+            if (not requested_chroms) or (chromlabel.isdigit() and '#' in requested_chroms) or (chromlabel in requested_chroms):
                 chroms.append(c)
         
         # cache folder
         cache_root = os.path.abspath(os.path.expanduser('.eaglec2'))
-        if not os.path.exists(cache_root):
-            os.mkdir(cache_root)
+        os.makedirs(cache_root, exist_ok=True)
 
         tl = time.strftime('%Y%m%d%H%M%S', time.localtime(time.time()))
         cache_folder = tempfile.mkdtemp(**{'suffix':tl, 'dir':cache_root})

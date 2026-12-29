@@ -78,16 +78,21 @@ class intraChrom(object):
         y = A[:,0].reshape(n+1, n+1)
         y[y<0] = -y[y<0]
 
+        nz = M[M.nonzero()]
         if vmax is None:
-            vmax = np.percentile(M[M.nonzero()], 95)
+            vmax = np.percentile(nz, 95) if nz.size > 0 else 1.0
         if vmin is None:
-            vmin = M.min()
+            vmin = M.min() if M.size > 0 else 0.0
         
         if log:
-            vmin = M[np.nonzero(M)].min()
-            vmax = M.max()
-            sc = h_ax.pcolormesh(x, y, np.flipud(M), cmap=cmap,
-                        edgecolor='none', snap=True, linewidth=.001, norm=LogNorm(vmin, vmax), rasterized=True)
+            if nz.size > 0:
+                vmin = nz.min()
+                vmax = M.max()
+                sc = h_ax.pcolormesh(x, y, np.flipud(M), cmap=cmap,
+                            edgecolor='none', snap=True, linewidth=.001, norm=LogNorm(vmin, vmax), rasterized=True)
+            else:
+                sc = h_ax.pcolormesh(x, y, np.flipud(M), vmin=0.0, vmax=1.0, cmap=cmap,
+                            edgecolor='none', snap=True, linewidth=.001, rasterized=True)
         else:
             sc = h_ax.pcolormesh(x, y, np.flipud(M), vmin=vmin, vmax=vmax, cmap=cmap,
                         edgecolor='none', snap=True, linewidth=.001, rasterized=True)
@@ -141,7 +146,10 @@ class intraChrom(object):
         import pyBigWig
 
         db = pyBigWig.open(bw_fil)
-        arr = np.array(db.stats(self.chrom, self.start, self.end, nBins=nBins)).astype(float)
+        try:
+            arr = np.array(db.stats(self.chrom, self.start, self.end, nBins=nBins)).astype(float)
+        finally:
+            db.close()
         arr[np.isnan(arr)] = 0
 
         label_ax = self.fig.add_subplot(self.grid[self.track_count])
@@ -285,16 +293,21 @@ class interChrom(object):
         y = A[:,0].reshape(n+1, n+1)
         y[y<0] = -y[y<0]
 
+        nz = M[M.nonzero()]
         if vmax is None:
-            vmax = np.percentile(M[M.nonzero()], 95)
+            vmax = np.percentile(nz, 95) if nz.size > 0 else 1.0
         if vmin is None:
-            vmin = M.min()
+            vmin = M.min() if M.size > 0 else 0.0
         
         if log:
-            vmin = M[np.nonzero(M)].min()
-            vmax = M.max()
-            sc = h_ax.pcolormesh(x, y, np.flipud(M), cmap=cmap,
-                        edgecolor='none', snap=True, linewidth=.001, norm=LogNorm(vmin, vmax), rasterized=True)
+            if nz.size > 0:
+                vmin = nz.min()
+                vmax = M.max()
+                sc = h_ax.pcolormesh(x, y, np.flipud(M), cmap=cmap,
+                            edgecolor='none', snap=True, linewidth=.001, norm=LogNorm(vmin, vmax), rasterized=True)
+            else:
+                sc = h_ax.pcolormesh(x, y, np.flipud(M), vmin=0.0, vmax=1.0, cmap=cmap,
+                            edgecolor='none', snap=True, linewidth=.001, rasterized=True)
         else:
             sc = h_ax.pcolormesh(x, y, np.flipud(M), vmin=vmin, vmax=vmax, cmap=cmap,
                         edgecolor='none', snap=True, linewidth=.001, rasterized=True)
@@ -338,8 +351,10 @@ class interChrom(object):
         self.heatmap_ax.set_xlim(self.hx.min(), self.hx.max())
         self.heatmap_ax.set_ylim(self.hy.min(), self.hy.max())
     
-    def plot_chromosome_bounds(self, line_color='k', linewidth=0.4, linestype='-'):
+    def plot_chromosome_bounds(self, line_color='k', linewidth=0.4, linestype='-', linestyle=None):
 
+        if linestyle is not None:
+            linestype = linestyle
         n = self.matrix.shape[0]
 
         for si, ei in self.bounds:
