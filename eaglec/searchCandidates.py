@@ -7,7 +7,7 @@ from numba import njit
 from collections import defaultdict
 from eaglec.utilities import image_normalize
 from .cis_reader import read_cis_matrix
-from .trans_reader import read_trans_matrix
+from .trans_reader import read_trans_matrix, read_trans_row_matrices
 from .tile_ops import csr_dense_block, distance_normalize_dense
 
 log = logging.getLogger(__name__)
@@ -241,10 +241,13 @@ def local_minmax_normalize_2d(x2d, k=21, eps=1e-6):
     x = tf.cast(x2d, tf.float32)
     x4 = x[None, :, :, None]  # (1,H,W,1)
 
-    # local max
-    local_max = tf.nn.max_pool2d(x4, ksize=k, strides=1, padding="SAME")[0, :, :, 0]
-    # local min via max_pool on -x
-    local_min = -tf.nn.max_pool2d(-x4, ksize=k, strides=1, padding="SAME")[0, :, :, 0]
+    # Separable 1D max_pool2d along width then height is bit-identical to 2D k×k max_pool2d
+    # while reducing per-pixel comparisons from k^2 to 2k.
+    local_max = tf.nn.max_pool2d(x4, ksize=(1, k), strides=1, padding="SAME")
+    local_max = tf.nn.max_pool2d(local_max, ksize=(k, 1), strides=1, padding="SAME")[0, :, :, 0]
+    # local min via separable max_pool on -x
+    local_min = tf.nn.max_pool2d(-x4, ksize=(1, k), strides=1, padding="SAME")
+    local_min = -tf.nn.max_pool2d(local_min, ksize=(k, 1), strides=1, padding="SAME")[0, :, :, 0]
 
     denom = tf.maximum(local_max - local_min, eps)
     y = (x - local_min) / denom
@@ -359,6 +362,30 @@ def iter_csr_tiles(M, tile_size=2048, k=21, exp=None,
             rr0, rr1, cc0, cc1,
         )
 
+def _scan_matrix_candidates(M, exp, base_fcn, tile_size, k, cutoff,
+                            upper_triangular_only, sparse_prefilter):
+    found = []
+    for r0, r1, c0, c1, block_norm, rr0, rr1, cc0, cc1 in iter_csr_tiles(
+        M,
+        tile_size=tile_size,
+        k=k,
+        exp=exp,
+        upper_triangular_only=upper_triangular_only,
+        sparse_prefilter=sparse_prefilter,
+        tensor_output=True,
+    ):
+        x2d = tf.convert_to_tensor(block_norm, dtype=tf.float32)
+        p_sv_full = fcn_sv_probability_map(base_fcn, x2d).numpy()
+        p_sv_np = p_sv_full[rr0:rr1, cc0:cc1]
+        ii_list, jj_list = np.where(p_sv_np > cutoff)
+        if ii_list.size:
+            abs_i = (r0 + ii_list).tolist()
+            abs_j = (c0 + jj_list).tolist()
+            scores = p_sv_np[ii_list, jj_list].astype(float).tolist()
+            found.extend(zip(abs_i, abs_j, scores))
+    return found
+
+
 def iter_cooler_scan_candidates(cool_path, resolutions, chroms, expected_values,
                                 balance, base_fcn, tile_size=2048, k=21, cutoff=0.3,
                                 sparse_prefilter=True):
@@ -372,54 +399,100 @@ def iter_cooler_scan_candidates(cool_path, resolutions, chroms, expected_values,
         for chrom in chroms:
             log.info('  Scanning {0} at resolution {1} ...'.format(chrom, res))
             M = read_cis_matrix(clr, chrom, balance=balance)
-            for r0, r1, c0, c1, block_norm, rr0, rr1, cc0, cc1 in iter_csr_tiles(
-                M,
-                tile_size=tile_size,
-                k=k,
-                exp=expected_values[res][chrom],
-                upper_triangular_only=True,
-                sparse_prefilter=sparse_prefilter,
-                tensor_output=True,
-            ):
-                x2d = tf.convert_to_tensor(block_norm, dtype=tf.float32)
-                p_sv_full = fcn_sv_probability_map(base_fcn, x2d).numpy()
-                p_sv_np = p_sv_full[rr0:rr1, cc0:cc1]
-                mask = p_sv_np > cutoff
-                ii_list, jj_list = np.where(mask)
-                for ii, jj in zip(ii_list, jj_list):
-                    abs_i = r0 + ii
-                    abs_j = c0 + jj
-                    candidates[res][(chrom, chrom)].append((abs_i, abs_j, float(p_sv_np[ii, jj])))
-                    count += 1
+            found = _scan_matrix_candidates(
+                M, expected_values[res][chrom], base_fcn, tile_size, k, cutoff,
+                upper_triangular_only=True, sparse_prefilter=sparse_prefilter,
+            )
+            if found:
+                candidates[res][(chrom, chrom)].extend(found)
+                count += len(found)
+            del M
 
-        # trans        
-        for i in range(len(chroms)-1):
-            for j in range(i+1, len(chroms)):
-                chrom1, chrom2 = chroms[i], chroms[j]
-                
+        # trans: load all partners for each chrom1 in a single HDF5 pass
+        for i in range(len(chroms) - 1):
+            chrom1 = chroms[i]
+            partners = chroms[i + 1:]
+            trans_mats = read_trans_row_matrices(clr, chrom1, partners, balance=balance)
+            for chrom2 in partners:
                 log.info('  Scanning {0} vs {1} at resolution {2} ...'.format(chrom1, chrom2, res))
-                M = read_trans_matrix(clr, chrom1, chrom2, balance=balance)
-                for r0, r1, c0, c1, block_norm, rr0, rr1, cc0, cc1 in iter_csr_tiles(
-                    M,
-                    tile_size=tile_size,
-                    k=k,
-                    exp=None,
-                    upper_triangular_only=False,
-                    sparse_prefilter=sparse_prefilter,
-                    tensor_output=True,
-                ):
-                    x2d = tf.convert_to_tensor(block_norm, dtype=tf.float32)
-                    p_sv_full = fcn_sv_probability_map(base_fcn, x2d).numpy()
-                    p_sv_np = p_sv_full[rr0:rr1, cc0:cc1]
-                    mask = p_sv_np > cutoff
-                    ii_list, jj_list = np.where(mask)
-                    for ii, jj in zip(ii_list, jj_list):
-                        abs_i = r0 + ii
-                        abs_j = c0 + jj
-                        candidates[res][(chrom1, chrom2)].append((abs_i, abs_j, float(p_sv_np[ii, jj])))
-                        count += 1
+                M = trans_mats.pop(chrom2)
+                found = _scan_matrix_candidates(
+                    M, None, base_fcn, tile_size, k, cutoff,
+                    upper_triangular_only=False, sparse_prefilter=sparse_prefilter,
+                )
+                if found:
+                    candidates[res][(chrom1, chrom2)].extend(found)
+                    count += len(found)
+                del M
     
     return candidates, count
+
+
+def scan_and_collect_candidates(cool_path, resolutions, chroms, expected_values,
+                                out_dir, balance, base_fcn, tile_size=2048, k=21,
+                                cutoff=0.3, sparse_prefilter=True, radius=15,
+                                chunk_size=10000):
+    """Scan candidates with FCN and immediately extract centered patches from the
+    resident CSR matrices, avoiding a second whole-genome HDF5 read pass."""
+    collect_items = []
+    candidate_count = 0
+    patch_count = 0
+
+    def _collect_from_matrix(M, res, chrom1, chrom2, found, exp):
+        nonlocal patch_count
+        for abs_i, abs_j, score in found:
+            if chrom1 == chrom2 and abs_j - abs_i < 6:
+                continue
+            patch = extract_centered_patch_from_matrix(
+                M, center_i=abs_i, center_j=abs_j, radius=radius, exp=exp
+            )
+            if not check_sparsity(patch):
+                continue
+            collect_items.append((patch, (res, chrom1, abs_i, chrom2, abs_j, score)))
+            patch_count += 1
+            if len(collect_items) >= chunk_size:
+                outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))
+                joblib.dump(collect_items, outfil, compress=0)
+                collect_items.clear()
+
+    for res in sorted(resolutions):
+        clr = cooler.Cooler('{0}::resolutions/{1}'.format(cool_path, res))
+        # cis
+        for chrom in chroms:
+            log.info('  Scanning {0} at resolution {1} ...'.format(chrom, res))
+            M = read_cis_matrix(clr, chrom, balance=balance)
+            exp = expected_values[res][chrom]
+            found = _scan_matrix_candidates(
+                M, exp, base_fcn, tile_size, k, cutoff,
+                upper_triangular_only=True, sparse_prefilter=sparse_prefilter,
+            )
+            candidate_count += len(found)
+            if found:
+                _collect_from_matrix(M, res, chrom, chrom, found, exp)
+            del M
+
+        # trans: load all partners for each chrom1 in a single HDF5 pass
+        for i in range(len(chroms) - 1):
+            chrom1 = chroms[i]
+            partners = chroms[i + 1:]
+            trans_mats = read_trans_row_matrices(clr, chrom1, partners, balance=balance)
+            for chrom2 in partners:
+                log.info('  Scanning {0} vs {1} at resolution {2} ...'.format(chrom1, chrom2, res))
+                M = trans_mats.pop(chrom2)
+                found = _scan_matrix_candidates(
+                    M, None, base_fcn, tile_size, k, cutoff,
+                    upper_triangular_only=False, sparse_prefilter=sparse_prefilter,
+                )
+                candidate_count += len(found)
+                if found:
+                    _collect_from_matrix(M, res, chrom1, chrom2, found, None)
+                del M
+
+    if collect_items:
+        outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))
+        joblib.dump(collect_items, outfil, compress=0)
+
+    return candidate_count, patch_count
 
 def extract_centered_patch_from_matrix(M, center_i, center_j, radius=15, exp=None,
                                        pad_value=0.0):
@@ -454,8 +527,7 @@ def extract_centered_patch_from_matrix(M, center_i, center_j, radius=15, exp=Non
     c0 = max(0, center_j - radius)
     c1 = min(n_cols, center_j + radius + 1)
 
-    block = M[r0:r1, c0:c1].toarray().astype(np.float32, copy=False)
-    block = np.nan_to_num(block, nan=0.0, posinf=0.0, neginf=0.0)
+    block, _ = csr_dense_block(M, r0, r1, c0, c1, sanitize=True)
 
     if not exp is None:
         block = distance_normalize_block(block, exp, r0, c0)
@@ -520,7 +592,7 @@ def collect_candidate_patches(cool_path, candidates, expected_values, out_dir,
 
                 if len(collect_items) >= chunk_size:
                     outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))
-                    joblib.dump(collect_items, outfil, compress=('xz', 3))
+                    joblib.dump(collect_items, outfil, compress=0)
                     collect_items = []
 
             # Release this CSR before evaluating the next pair's read call.
@@ -528,6 +600,6 @@ def collect_candidate_patches(cool_path, candidates, expected_values, out_dir,
 
     if len(collect_items) > 0:
         outfil = os.path.join(out_dir, 'collect_items.{0}.pkl'.format(patch_count))
-        joblib.dump(collect_items, outfil, compress=('xz', 3))
+        joblib.dump(collect_items, outfil, compress=0)
 
     return patch_count

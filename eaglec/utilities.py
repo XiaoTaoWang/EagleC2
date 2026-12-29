@@ -251,56 +251,49 @@ def load_gap(clr, chroms, ref_genome='hg38', balance='weight'):
     if ref_genome in ['hg19', 'hg38', 'chm13']:
         folder = os.path.join(os.path.split(eaglec.__file__)[0], 'data')
         if clr.binsize <= 10000:
+            ref_step = 10000
             ref_gaps = joblib.load(os.path.join(folder, '{0}.gap-mask.10k.pkl'.format(ref_genome)))
         elif 10000 < clr.binsize <= 50000:
+            ref_step = 50000
             ref_gaps = joblib.load(os.path.join(folder, '{0}.gap-mask.50k.pkl'.format(ref_genome)))
         else:
+            ref_step = 500000
             ref_gaps = joblib.load(os.path.join(folder, '{0}.gap-mask.500k.pkl'.format(ref_genome)))
 
         for c in chroms:
+            lo, hi = clr.extent(c)
+            n_bins = hi - lo
             valid_bins = get_valid_cols(clr, c, balance)
-            valid_idx = np.where(valid_bins)[0]
             chromlabel = 'chr'+c.lstrip('chr')
-            gaps[c] = np.zeros(len(clr.bins().fetch(c)), dtype=bool)
-            if chromlabel in ref_gaps:
-                for i in range(len(gaps[c])):
-                    if clr.binsize <= 500000:
-                        if clr.binsize <= 10000:
-                            ref_i = i * clr.binsize // 10000
-                        elif 10000 < clr.binsize <= 50000:
-                            ref_i = i * clr.binsize // 50000
-                        else:
-                            ref_i = i * clr.binsize // 500000
-                        if ref_gaps[chromlabel][ref_i]:
-                            gaps[c][i] = True
-
-                gaps[c][valid_idx] = False
+            gap_arr = np.zeros(n_bins, dtype=bool)
+            if chromlabel in ref_gaps and clr.binsize <= 500000 and n_bins > 0:
+                ref_mask = np.asarray(ref_gaps[chromlabel], dtype=bool)
+                ref_i = (np.arange(n_bins, dtype=np.int64) * clr.binsize) // ref_step
+                gap_arr[:] = ref_mask[ref_i]
+                gap_arr[valid_bins] = False
+            gaps[c] = gap_arr
     else:
         for c in chroms:
-            gaps[c] = np.zeros(len(clr.bins().fetch(c)), dtype=bool)
+            lo, hi = clr.extent(c)
+            gaps[c] = np.zeros(hi - lo, dtype=bool)
 
     return gaps
 
-@njit
+@njit(cache=True)
 def distance_normaize_core(sub, exp, x, y, w):
-    x_arr = np.arange(x-w, x+w+1).reshape((2*w+1, 1))
-    y_arr = np.arange(y-w, y+w+1)
+    n = 2 * w + 1
+    max_d = exp.size - 1
+    out = np.empty(sub.shape, dtype=np.float64)
+    for i in range(n):
+        xi = x - w + i
+        for j in range(n):
+            d = abs((y - w + j) - xi)
+            if d > max_d:
+                d = max_d
+            out[i, j] = sub[i, j] / exp[d]
+    return out
     
-    D = np.abs(y_arr - x_arr)
-    D = np.minimum(D, exp.size - 1)
-    
-    min_dis = D.min()
-    max_dis = D.max()
-    
-    exp_sub = np.zeros(sub.shape)
-    for d in range(min_dis, max_dis+1):
-      xi, yi = np.where(D == d)
-      for i, j in zip(xi, yi):
-          exp_sub[i, j] = exp[d]
-    
-    return sub / exp_sub
-    
-@njit
+@njit(cache=True)
 def image_normalize(arr_2d):
 
     min_val = arr_2d.min()

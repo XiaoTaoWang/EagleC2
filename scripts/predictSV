@@ -140,7 +140,7 @@ def run():
             #logger.info('Visible devices: {0}'.format(tf.config.get_visible_devices('GPU')))
 
         from eaglec.utilities import calculate_expected, load_gap
-        from eaglec.searchCandidates import collect_candidate_patches, iter_cooler_scan_candidates
+        from eaglec.searchCandidates import scan_and_collect_candidates
         from eaglec.predictCore import load_ensemble_models, load_fcn_model, predict, refine_predictions
 
         # read resolutions
@@ -191,28 +191,20 @@ def run():
         joblib.dump(expected_values, os.path.join(cache_folder, 'expected_values.pkl'))
         logger.info('Done')
 
-        logger.info('Scanning genome using FCN ...')
+        logger.info('Scanning genome using FCN and extracting candidate patches ...')
         fcn_model = load_fcn_model()
-        candidates, count = iter_cooler_scan_candidates(
+        count, patch_count = scan_and_collect_candidates(
             cool_path=args.mcool,
             resolutions=scan_resolutions,
             chroms=chroms,
             expected_values=expected_values,
+            out_dir=cache_folder,
             balance=balance,
             base_fcn=fcn_model,
             tile_size=args.tile_size,
             cutoff=args.candidate_cutoff
         )
         logger.info('Totally detected {0} candidates'.format(count))
-
-        logger.info('Extracting candidate patches ...')
-        patch_count = collect_candidate_patches(
-            cool_path=args.mcool,
-            candidates=candidates,
-            expected_values=expected_values,
-            out_dir=cache_folder,
-            balance=balance
-        )
         logger.info('Totally collected {0} patches'.format(patch_count))
         
         logger.info('Loading stage-2 models ...')
